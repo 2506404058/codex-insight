@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Codex Insight</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --line: color-mix(in srgb, CanvasText 13%, transparent);
+      --green: light-dark(#08796c, #53d5bc);
+    }
+    body {
+      max-width: 980px;
+      margin: auto;
+      padding: clamp(12px, 4vw, 48px);
+      font: 14px/1.6 system-ui;
+      font-variant-numeric: tabular-nums;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0 0 12px;
+    }
+    h1 {
+      font-size: 25px;
+    }
+    h2 {
+      font-size: 16px;
+    }
+    small,
+    footer {
+      opacity: 0.7;
+    }
+    button,
+    select {
+      float: right;
+      background: Canvas;
+      color: CanvasText;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    section,
+    article {
+      border: 1px solid var(--line);
+      padding: 18px;
+      border-radius: 16px;
+      margin: 14px 0;
+      overflow: auto;
+    }
+    #limits {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+    article {
+      margin: 10px 0 0;
+    }
+    b {
+      display: block;
+      font-size: 24px;
+      color: var(--green);
+    }
+    meter {
+      width: 100%;
+      height: 16px;
+    }
+    #bars {
+      display: flex;
+      align-items: end;
+      gap: 2%;
+      text-align: center;
+      font-size: 11px;
+      min-width: 370px;
+    }
+    #bars div {
+      flex: 1;
+    }
+    i {
+      display: block;
+      background: var(--green);
+      border-radius: 5px;
+      margin: 5px auto;
+      width: 65%;
+      opacity: 0.55;
+    }
+    div:last-child > i {
+      opacity: 1;
+    }
+    table {
+      width: 100%;
+      white-space: nowrap;
+      text-align: right;
+      border-collapse: collapse;
+    }
+    td,
+    th {
+      padding: 10px 6px;
+      border-bottom: 1px solid var(--line);
+    }
+    :is(td, th):first-child {
+      text-align: left;
+    }
+    .metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 36px;
+      margin-bottom: 16px;
+    }
+    .metrics > div {
+      flex: 1 1 180px;
+    }
+    .tableWrap {
+      overflow: auto;
+    }
+    td:nth-child(4) {
+      color: var(--green);
+      font-weight: 600;
+    }
+    #model,
+    #tokenModel {
+      max-width: 100%;
+      float: none;
+    }
+    .chartHead {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .chartHead h2 {
+      margin: 0;
+    }
+    #line {
+      display: block;
+      width: 100%;
+      min-width: 510px;
+      font: 13px system-ui;
+      fill: currentColor;
+    }
+    #line circle:hover {
+      stroke-width: 5;
+    }
+    #average,
+    #weekTokens {
+      font-size: 22px;
+      color: var(--green);
+      font-weight: 650;
+    }
+
+    :root {
+      --bg: var(--color-background-primary, Canvas);
+      --ink: var(--color-text-primary, CanvasText);
+      --surface: var(--color-background-secondary, color-mix(in srgb, var(--ink) 4%, var(--bg)));
+      --line: var(--color-border-tertiary, color-mix(in srgb, var(--ink) 14%, transparent));
+      --muted: var(--color-text-secondary, color-mix(in srgb, var(--ink) 72%, var(--bg)));
+      background: var(--bg);
+      color: var(--ink);
+    }
+    body[hidden] {
+      display: none !important;
+    }
+    html {
+      scroll-padding-bottom: var(--composer-space, 0px);
+    }
+    body::after {
+      content: '';
+      display: block;
+      height: var(--composer-space, 0px);
+    }
+    option {
+      background: var(--bg);
+      color: var(--ink);
+    }
+    body {
+      max-width: 1480px;
+      padding: 20px;
+      background: transparent;
+      color: inherit;
+      font-size: 13px;
+    }
+    section,
+    article {
+      background: var(--surface);
+      border-radius: 13px;
+      padding: 15px;
+      margin: 0;
+      min-width: 0;
+    }
+    button,
+    select,
+    input {
+      background: var(--bg);
+      color: inherit;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 6px 9px;
+      font: inherit;
+      cursor: pointer;
+      max-width: 100%;
+      min-width: 0;
+    }
+    button:hover,
+    select:hover {
+      border-color: #9288ff;
+    }
+    h1 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 21px;
+      margin: 0 0 4px;
+    }
+    h2 {
+      font-size: 15px;
+    }
+    header,
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    header {
+      justify-content: space-between;
+      margin-bottom: 15px;
+    }
+    .grid,
+    #stats,
+    #limits {
+      display: grid;
+      gap: 12px;
+      margin: 12px 0;
+    }
+    .grid,
+    #limits {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #stats {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    #ranks {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    #stats b {
+      color: inherit;
+      font-size: clamp(19px, 2vw, 27px);
+    }
+    small,
+    footer {
+      color: var(--muted);
+      opacity: 1;
+    }
+    #limits article {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 9px 14px;
+    }
+    #limits b {
+      font-size: 17px;
+    }
+    meter {
+      width: 75px;
+    }
+    #limits small {
+      display: none;
+    }
+    .ring {
+      height: 116px;
+      width: 116px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+    .ring div {
+      border-radius: 50%;
+      background: var(--surface);
+      width: 84px;
+      height: 84px;
+      display: grid;
+      place-content: center;
+      font-weight: 600;
+    }
+    .breakdown {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .legend {
+      flex: 1;
+      min-width: 160px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin: 8px 0;
+    }
+    .row span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+    #heat {
+      display: grid;
+      gap: 4px;
+      grid-template-columns: repeat(7, 1fr);
+      margin: 12px 0;
+    }
+    #heat div {
+      border-radius: 4px;
+      text-align: center;
+      font-size: 11px;
+      line-height: 24px;
+    }
+    #ranks section {
+      max-height: 258px;
+    }
+    #bars i {
+      background: linear-gradient(#9890ff, #6358d8);
+      opacity: 0.9;
+      border-radius: 4px 4px 0 0;
+    }
+    footer {
+      margin: 14px 0;
+    }
+    #bounds {
+      margin: 8px 0;
+    }
+    @media (max-width: 1100px) {
+      #stats {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      #ranks {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 810px) {
+      .grid,
+      #limits {
+        grid-template-columns: 1fr;
+      }
+      body {
+        padding: 10px;
+      }
+      #stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #line {
+        min-width: 420px;
+      }
+    }
+    @media (max-width: 480px) {
+      #ranks {
+        grid-template-columns: 1fr;
+      }
+      .grid,
+      #stats,
+      #limits {
+        gap: 7px;
+      }
+      section,
+      article {
+        padding: 11px;
+      }
+    }
+  </style>
+  <body>
+    <header>
+      <div>
+        <h1>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 80 80"
+            width="31"
+            height="31"
+            aria-hidden="true"
+          >
+            <rect width="80" height="80" rx="20" fill="#191b36" />
+            <g fill="none" stroke-linecap="round" stroke-width="9">
+              <path d="M19 53V41" stroke="#8975ff" />
+              <path d="M33 53V27" stroke="#ad9aff" />
+              <path d="M47 53V36" stroke="#9ccdfc" />
+              <path d="M61 53V19" stroke="#62dfbf" />
+            </g>
+            <path
+              d="M18 64H62"
+              stroke="#fff"
+              opacity=".45"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+          </svg>
+          Codex Insight
+        </h1>
+        <small id="status">正在读取本机记录…</small>
+      </div>
+      <div class="filters">
+        <select id="period" aria-label="总览时段">
+          <option value="1">今天</option>
+          <option value="7">近 7 天</option>
+          <option value="30" selected>近 30 天</option>
+          <option value="0">全部</option>
+          <option value="custom">自定义</option>
+        </select>
+        <button id="refresh">刷新</button>
+      </div>
+    </header>
+    <div id="bounds" hidden>
+      <input type="date" id="from" aria-label="开始日期" /> 至
+      <input type="date" id="to" aria-label="结束日期" />
+    </div>
+    <small id="interval"></small>
+    <div id="stats"></div>
+    <div id="limits"></div>
+    <div class="grid">
+      <section>
+        <select id="metric" aria-label="活跃度指标">
+          <option value="total">Token</option>
+          <option value="sessions">会话</option>
+        </select>
+        <h2>每日活跃度</h2>
+        <div id="heat"></div>
+        <small id="heatInfo">颜色越深，用量越高</small>
+      </section>
+      <section>
+        <h2>Token 构成</h2>
+        <div id="tokens"></div>
+      </section>
+    </div>
+    <div class="grid">
+      <section>
+        <div class="chartHead">
+          <h2>近七日 · Token</h2>
+          <select id="tokenModel" aria-label="Token 使用量趋势模型"></select>
+        </div>
+        <span id="weekTokens"></span>　<small>七日总用量</small>
+        <div class="tableWrap"><div id="bars"></div></div>
+        <small id="tokenDetail" aria-live="polite"></small>
+      </section>
+      <section>
+        <div class="chartHead">
+          <h2>近七日 · 缓存命中率</h2>
+          <select id="model" aria-label="缓存命中率趋势模型"></select>
+        </div>
+        <span id="average"></span>　<small>七日综合命中率</small>
+        <div class="tableWrap">
+          <svg id="line" viewBox="0 0 680 218" role="img" aria-label="每日缓存命中率"></svg>
+        </div>
+        <small id="detail" aria-live="polite"></small>
+      </section>
+    </div>
+    <div class="grid">
+      <section>
+        <h2>已记录的事件耗时</h2>
+        <div id="durations"></div>
+      </section>
+      <section>
+        <h2>项目分布 · Token</h2>
+        <div id="projects"></div>
+      </section>
+    </div>
+    <div class="grid" id="ranks"></div>
+    <section>
+      <select id="range" aria-label="模型明细时段">
+        <option>今日</option>
+        <option>近七日</option>
+        <option>本月</option>
+        <option>全部</option>
+      </select>
+      <h2>模型明细</h2>
+      <div class="metrics">
+        <div>总用量<b id="sum"></b></div>
+        <div>缓存命中率<b id="hit"></b><small id="ratio"></small></div>
+      </div>
+      <div class="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>模型</th>
+              <th>输入</th>
+              <th>其中缓存</th>
+              <th>命中率</th>
+              <th>输出</th>
+              <th>合计</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <footer>
+      总览时段用于统计卡片、活跃度、构成和排行。两张趋势图固定展示近七日，模型明细独立筛选。<br />
+      活跃时长为已完成轮次的累计时间，跨会话可能重叠。事件耗时按完成记录分组，可能并行。技能按终端读取
+      SKILL.md 的路径估算。命令按执行程序统计，不包含参数。<br />按本机日期汇总会话日志，含本地归档。缓存命中率按缓存输入
+      Token 占全部输入 Token 的比例计算，不含输出。额度来自账户最近快照，共享额度无法按模型拆分。
+    </footer>
+    <script>
+      const $ = (id) => document.getElementById(id),
+        fmt = (n) => n.toLocaleString('zh-CN'),
+        time = (t) => new Date(t).toLocaleString('zh-CN')
+      function add(el, tag, label) {
+        let a = document.createElement(tag)
+        a.textContent = label
+        el.append(a)
+        return a
+      }
+      let data,
+        seq = 0,
+        pending = new Map()
+
+      const compact = (n) =>
+        new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(n)
+      const elapsed = (ms) =>
+        ms >= 3600000
+          ? Math.floor(ms / 3600000) + '时' + Math.floor((ms % 3600000) / 60000) + '分'
+          : ms >= 60000
+            ? Math.floor(ms / 60000) + '分' + Math.floor((ms % 60000) / 1000) + '秒'
+            : Math.round(ms / 1000) + '秒'
+      const colors = ['#968aff', '#61d9be', '#61acff', '#f3b976']
+      function rank(box, map, formatter = fmt) {
+        box.replaceChildren()
+        const entries = Object.entries(map).sort((a, b) => b[1] - a[1])
+        if (!entries.length) add(box, 'small', '暂无可识别记录')
+        for (const [label, n] of entries) {
+          const row = add(box, 'div', '')
+          row.className = 'row'
+          add(row, 'span', label).title = label
+          add(row, 'strong', formatter(n)).title = fmt(n)
+          const bar = add(box, 'div', '')
+          bar.style.cssText =
+            'height:3px;border-radius:3px;background:#9184fa;width:' +
+            (100 * n) / (entries[0][1] || 1) +
+            '%'
+        }
+      }
+      function ring(id, map, format) {
+        const box = $(id)
+        box.replaceChildren()
+        box.className = 'breakdown'
+        const total = Object.values(map).reduce((a, b) => a + b, 0)
+        if (!total) {
+          add(box, 'small', '暂无记录')
+          return
+        }
+        const wheel = add(box, 'div', '')
+        wheel.className = 'ring'
+        add(wheel, 'div', format(total))
+        const legend = add(box, 'div', '')
+        legend.className = 'legend'
+        let offset = 0
+        wheel.style.background =
+          'conic-gradient(' +
+          Object.entries(map)
+            .map(([label, n], i) => {
+              const row = add(legend, 'div', '')
+              row.className = 'row'
+              add(row, 'strong', '●').style.color = colors[i]
+              add(row, 'span', label)
+              add(row, 'small', format(n)).title = fmt(n)
+              add(row, 'strong', ((100 * n) / total).toFixed(1) + '%')
+              let start = offset
+              offset += (100 * n) / total
+              return colors[i] + ' ' + start + '% ' + offset + '%'
+            })
+            .join(',') +
+          ')'
+      }
+      function overview() {
+        if (!data?.activity) return
+        const today = data.days[6],
+          mode = $('period').value
+        const move = (day, n) => {
+          let d = new Date(day + 'T12:00:00Z')
+          d.setUTCDate(d.getUTCDate() + n)
+          return d.toISOString().slice(0, 10)
+        }
+        $('bounds').hidden = mode !== 'custom'
+        if (!$('from').value) $('from').value = move(today, -29)
+        if (!$('to').value) $('to').value = today
+        const start =
+          mode === 'custom'
+            ? $('from').value
+            : mode === '0'
+              ? data.activity.map((a) => a.date).sort()[0] || today
+              : move(today, 1 - Number(mode))
+        const end = mode === 'custom' ? $('to').value : today
+        if (
+          !start ||
+          !end ||
+          start > end ||
+          start.length !== 10 ||
+          end.length !== 10 ||
+          Date.parse(end) - Date.parse(start) > 3660 * 86400000
+        ) {
+          $('interval').textContent = '请选择十年以内的有效日期范围，仍显示上次结果'
+          return
+        }
+        $('interval').textContent = start + '  —  ' + end + '　·　本机记录'
+        const rows = data.activity.filter((a) => a.date >= start && a.date <= end),
+          sum = (k) => rows.reduce((s, a) => s + (a[k] || 0), 0)
+        const merge = (k) => {
+          const m = Object.create(null)
+          for (const a of rows)
+            for (const [key, v] of Object.entries(a[k])) m[key] = (m[key] || 0) + v
+          return m
+        }
+        const tools = merge('tools'),
+          times = merge('times'),
+          projects = Object.create(null),
+          daily = new Map()
+        for (const a of rows) {
+          projects[a.project] = (projects[a.project] || 0) + (a.total || 0)
+          if (!daily.has(a.date)) daily.set(a.date, { total: 0, sessions: 0 })
+          const day = daily.get(a.date)
+          day.total += a.total || 0
+          day.sessions++
+        }
+        $('stats').replaceChildren()
+        for (const [label, value, sub] of [
+          ['会话数', new Set(rows.map((a) => a.session)).size, sum('turns') + ' 个已完成轮次'],
+          ['Token 用量', compact(sum('total')), fmt(sum('total')) + ' Tokens'],
+          [
+            '缓存命中率',
+            sum('input') ? ((100 * sum('cached')) / sum('input')).toFixed(2) + '%' : '—',
+            compact(sum('cached')) + ' 缓存输入',
+          ],
+          ['模型调用', fmt(sum('calls')), '有用量记录的调用'],
+          [
+            '工具调用',
+            fmt(Object.values(tools).reduce((a, b) => a + b, 0)),
+            Object.keys(tools).length + ' 种工具',
+          ],
+          ['累计活跃', elapsed(sum('ms')), daily.size + ' 个活跃日'],
+        ]) {
+          const box = add($('stats'), 'article', label)
+          add(box, 'b', value)
+          add(box, 'small', sub)
+        }
+        ring(
+          'tokens',
+          {
+            缓存输入: sum('cached'),
+            未缓存输入: sum('input') - sum('cached'),
+            推理输出: sum('reasoning'),
+            其他输出: Math.max(0, sum('output') - sum('reasoning')),
+          },
+          compact,
+        )
+        ring('durations', times, elapsed)
+        rank($('projects'), projects, compact)
+        $('ranks').replaceChildren()
+        for (const [label, map] of [
+          ['技能读取 · 估算', merge('skills')],
+          ['工具调用', tools],
+          ['命令执行', merge('commands')],
+          ['活跃日 · Token', Object.fromEntries([...daily].map(([d, v]) => [d, v.total]))],
+        ]) {
+          const box = add($('ranks'), 'section', '')
+          add(box, 'h2', label)
+          rank(add(box, 'div', ''), map)
+        }
+        const heat = $('heat'),
+          metric = $('metric').value,
+          peak = Math.max(1, ...[...daily.values()].map((v) => v[metric]))
+        heat.replaceChildren()
+        heat.style.maxHeight = '230px'
+        heat.style.overflow = 'auto'
+        $('heatInfo').textContent = '悬停或点击日期查看用量 · 颜色越亮，用量越高'
+        for (let date = start; date <= end; date = move(date, 1)) {
+          const n = daily.get(date)?.[metric] || 0,
+            cell = add(heat, 'div', date.slice(5))
+          const intensity = Math.sqrt(n / peak)
+          cell.style.background = n
+            ? 'color-mix(in srgb,light-dark(#4934bc,#7763e0) ' +
+              (14 + 82 * intensity) +
+              '%,var(--surface))'
+            : 'var(--line)'
+          cell.style.color = intensity > 0.55 ? 'white' : 'inherit'
+          cell.title = date + ' · ' + fmt(n) + (metric === 'total' ? ' Tokens' : ' 个会话')
+          cell.tabIndex = 0
+          cell.onclick =
+            cell.onfocus =
+            cell.onmouseenter =
+              () => ($('heatInfo').textContent = cell.title)
+        }
+      }
+      for (const id of ['period', 'from', 'to', 'metric']) $(id).onchange = overview
+      function drawTokens() {
+        const name = $('tokenModel').value
+        const series = data.cacheTrend?.find((s) => s.model === name)
+        const values = name ? series?.points.map((p) => p.total) : data.trend
+        $('bars').replaceChildren()
+        if (!values?.every(Number.isFinite)) {
+          $('weekTokens').textContent = '—'
+          $('tokenDetail').textContent = '请重新打开新版插件以加载模型数据'
+          return
+        }
+        $('weekTokens').textContent = fmt(values.reduce((a, b) => a + b, 0)) + ' Tokens'
+        const peak = Math.max(1, ...values)
+        const compact = new Intl.NumberFormat('en', {
+          notation: 'compact',
+          maximumFractionDigits: 1,
+        })
+        values.forEach((n, i) => {
+          const el = add($('bars'), 'div', compact.format(n))
+          el.title = data.days[i] + ' · ' + fmt(n) + ' Tokens'
+          el.tabIndex = 0
+          el.onclick =
+            el.onfocus =
+            el.onmouseenter =
+              () => ($('tokenDetail').textContent = el.title)
+          add(el, 'i', '').style.height = (120 * n) / peak + 'px'
+          add(el, 'span', data.days[i].slice(5))
+        })
+        $('tokenDetail').textContent = '今日 · ' + fmt(values[6]) + ' Tokens'
+      }
+      $('tokenModel').onchange = drawTokens
+      function drawTrend() {
+        const svg = $('line'),
+          series = data.cacheTrend?.find((s) => (s.model ?? '') === $('model').value)
+        svg.replaceChildren()
+        $('average').textContent = '—'
+        $('detail').textContent = '请刷新插件以加载趋势'
+        if (!series) return
+        const points = series.points,
+          valid = points.filter((p) => p.input > 0)
+        const total = (k) => points.reduce((n, p) => n + p[k], 0)
+        if (valid.length)
+          $('average').textContent = ((100 * total('cached')) / total('input')).toFixed(2) + '%'
+        const hint = '悬停或点击数据点查看明细 · 破折号表示当日无输入'
+        $('detail').textContent = valid.length ? hint : '近七日无输入记录'
+        const min = Math.max(
+          0,
+          Math.min(
+            90,
+            Math.floor((Math.min(...valid.map((p) => p.cacheHitPercent), 100) - 1) / 10) * 10,
+          ),
+        )
+        function shape(tag, attrs, label) {
+          const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
+          for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value)
+          if (label != null) el.textContent = label
+          svg.append(el)
+          return el
+        }
+        for (let i = 0; i <= 4; i++) {
+          const y = 32 + i * 35
+          shape('line', { x1: 56, x2: 660, y1: y, y2: y, stroke: 'var(--line)' })
+          shape(
+            'text',
+            { x: 48, y: y + 4, 'text-anchor': 'end', opacity: 0.65 },
+            100 - (i * (100 - min)) / 4 + '%',
+          )
+        }
+        let path = '',
+          join = false
+        const dots = []
+        points.forEach((p, i) => {
+          const x = 83 + i * 93
+          shape('text', { x, y: 202, 'text-anchor': 'middle', opacity: 0.75 }, p.date.slice(5))
+          if (!p.input) {
+            join = false
+            shape('text', { x, y: 112, 'text-anchor': 'middle' }, '—')
+            return
+          }
+          const y = 32 + (140 * (100 - p.cacheHitPercent)) / (100 - min)
+          path += (join ? 'L' : 'M') + x + ' ' + y + ' '
+          join = true
+          dots.push({ x, y, p })
+        })
+        shape('path', {
+          d: path,
+          fill: 'none',
+          stroke: 'var(--green)',
+          'stroke-width': 3,
+          'stroke-linejoin': 'round',
+        })
+        for (const { x, y, p } of dots) {
+          const label = p.cacheHitPercent.toFixed(2) + '%',
+            info = p.date + ' · ' + label + ' · 缓存 ' + fmt(p.cached) + ' / 输入 ' + fmt(p.input)
+          shape('text', { x, y: y - 13, 'text-anchor': 'middle', 'font-weight': 600 }, label)
+          const dot = shape('circle', {
+            cx: x,
+            cy: y,
+            r: 5,
+            fill: 'Canvas',
+            stroke: 'var(--green)',
+            'stroke-width': 3,
+            tabindex: 0,
+            'aria-label': info,
+          })
+          dot.onmouseenter = dot.onfocus = dot.onclick = () => ($('detail').textContent = info)
+        }
+      }
+      $('model').onchange = drawTrend
+      function render(d) {
+        if (!d?.groups) return
+        data = d
+        overview()
+        $('status').textContent =
+          (d.demo ? '演示数据 · ' : '') +
+          d.sessions +
+          ' 个会话 · 更新于 ' +
+          time(d.updated) +
+          (d.skipped ? ' · 跳过 ' + d.skipped + ' 个文件' : '')
+        $('limits').replaceChildren()
+        for (let [name, v] of Object.entries(d.limits))
+          for (let x of [v.primary, v.secondary]) {
+            if (!x) continue
+            let card = add($('limits'), 'article', ''),
+              reset = x.resets_at * 1000,
+              left = Math.max(0, 100 - x.used_percent)
+            add(
+              card,
+              'strong',
+              name +
+                ' · ' +
+                ({ 300: '5 小时', 10080: '每周' }[x.window_minutes] || x.window_minutes + ' 分钟') +
+                '剩余',
+            )
+            if (reset > Date.now()) {
+              add(card, 'b', Number(left.toFixed(1)) + '%')
+              Object.assign(add(card, 'meter', ''), { max: 100, value: left })
+              add(card, 'div', time(reset) + ' 重置')
+            } else add(card, 'b', '待更新')
+            add(card, 'small', '快照 ' + time(v.time))
+          }
+        if (!$('limits').children.length) $('limits').textContent = '未找到额度快照'
+        for (const id of ['model', 'tokenModel']) {
+          const picker = $(id),
+            chosen = picker.value
+          picker.replaceChildren()
+          for (const s of d.cacheTrend || [])
+            add(picker, 'option', s.model ?? '全部模型').value = s.model ?? ''
+          picker.value = d.cacheTrend?.some((s) => s.model === chosen) ? chosen : ''
+        }
+        drawTokens()
+        drawTrend()
+        let list = d.groups[$('range').selectedIndex]
+        $('sum').textContent = fmt(list.reduce((s, r) => s + r.total, 0)) + ' Tokens'
+        const percent = (input, cached) =>
+          input > 0 ? ((100 * cached) / input).toFixed(2) + '%' : '—'
+        const input = list.reduce((sum, r) => sum + r.input, 0),
+          cached = list.reduce((sum, r) => sum + r.cached, 0)
+        $('hit').textContent = percent(input, cached)
+        $('ratio').textContent = input
+          ? fmt(cached) + ' 缓存 / ' + fmt(input) + ' 输入'
+          : '暂无输入 Token'
+        $('rows').replaceChildren()
+        for (let r of list) {
+          let tr = add($('rows'), 'tr', '')
+          for (let k of ['name', 'input', 'cached', 'hit', 'output', 'total'])
+            add(tr, 'td', k === 'hit' ? percent(r.input, r.cached) : fmt(r[k]))
+        }
+      }
+    </script>
+    <!-- host bridge -->
+    <script>
+      let active = false,
+        mode = null,
+        loading = false,
+        occlusions = []
+      function updateBottomSpace() {
+        const h = window.innerHeight
+        let space = 0
+        for (const r of occlusions) {
+          if (!r || ![r.x, r.y, r.width, r.height].every(Number.isFinite)) continue
+          if (r.width <= 0 || r.height <= 0 || r.x >= window.innerWidth || r.x + r.width <= 0)
+            continue
+          if (r.y < h && r.y + r.height > h / 2) space = Math.max(space, h - Math.max(0, r.y))
+        }
+        document.documentElement.style.setProperty('--composer-space', space + 'px')
+      }
+      function host(ctx = {}) {
+        const root = document.documentElement
+        if (Array.isArray(ctx['openai/occludingRects'])) {
+          occlusions = ctx['openai/occludingRects']
+          updateBottomSpace()
+        }
+        if (['light', 'dark'].includes(ctx.theme)) root.style.colorScheme = ctx.theme
+        const vars = ctx.styles?.variables
+        if (vars)
+          for (const key of [
+            '--color-background-primary',
+            '--color-background-secondary',
+            '--color-text-primary',
+            '--color-text-secondary',
+            '--color-border-tertiary',
+          ]) {
+            const v = vars[key]
+            if (typeof v === 'string' && CSS.supports('color', v)) root.style.setProperty(key, v)
+            else root.style.removeProperty(key)
+          }
+        if (ctx.displayMode) mode = ctx.displayMode
+        active = mode !== 'inline' && mode !== 'pip'
+        document.body.hidden = !active
+      }
+      function rpc(method, params) {
+        return new Promise((resolve, reject) => {
+          let id = ++seq
+          pending.set(id, { resolve, reject })
+          parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*')
+          setTimeout(() => {
+            if (pending.delete(id)) reject(Error())
+          }, 15000)
+        })
+      }
+      document.body.hidden = true
+      window.addEventListener('resize', updateBottomSpace)
+      window.onmessage = (e) => {
+        if (e.source !== parent || !e.data) return
+        let m = e.data,
+          p = pending.get(m.id)
+        if (p) {
+          pending.delete(m.id)
+          if (m.error) p.reject(m.error)
+          else p.resolve(m.result)
+        }
+        if (m.method === 'ui/notifications/host-context-changed') {
+          const was = active
+          host(m.params)
+          if (!was && active) refresh()
+        }
+        if (m.method === 'ui/resource-teardown') {
+          active = false
+          document.body.hidden = true
+          parent.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*')
+        }
+      }
+      async function refresh() {
+        if (!active || document.hidden || loading) return
+        loading = true
+        try {
+          let result = await rpc('tools/call', { name: 'usage_report', arguments: {} })
+          if (!result?.structuredContent) throw Error()
+          render(result.structuredContent)
+        } catch {
+          $('status').textContent = '刷新失败，请重新打开用量统计插件'
+        } finally {
+          loading = false
+        }
+      }
+      $('refresh').onclick = refresh
+      $('range').onchange = () => data && render(data)
+      rpc('ui/initialize', {
+        protocolVersion: '2026-01-26',
+        appInfo: { name: 'codex-insight', version: '2.2.0' },
+        appCapabilities: {},
+      })
+        .then((init) => {
+          host(init.hostContext)
+          parent.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/initialized' }, '*')
+          refresh()
+          document.addEventListener('visibilitychange', () => {
+            if (active && !document.hidden) refresh()
+          })
+          setInterval(() => {
+            if (active && !document.hidden) refresh()
+          }, 60000)
+        })
+        .catch(() => {
+          if (mode !== 'inline' && mode !== 'pip') {
+            document.body.hidden = false
+            $('status').textContent = '请从侧栏重新打开用量统计'
+          }
+        })
+    </script>
+  </body>
+</html>

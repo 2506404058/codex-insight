@@ -1,0 +1,76 @@
+<p align="center"><img src="plugins/codex-insight/assets/mark.svg" width="78" alt=""></p>
+<h1 align="center">Codex Insight</h1>
+<p align="center">读懂本机 Codex 用量，按模型比较 Token 消耗与缓存命中率。</p>
+<p align="center"><a href="README.en.md">English</a> · <a href="#安装到-codex">安装</a> · <a href="https://github.com/2506404058/codex-insight/releases">下载版本</a> · <a href="LICENSE">MIT</a></p>
+
+![使用模拟数据的 Codex Insight 仪表盘，展示用量卡片、活跃日、Token 构成和七日趋势](docs/dashboard.png)
+
+**先体验**　安装 [Node.js 22 或更高版本](https://nodejs.org/)，下载并解压 [最新版本](https://github.com/2506404058/codex-insight/releases/latest)，在包含 `package.json` 的目录运行以下命令。无需安装 npm 依赖。
+
+```sh
+npm run demo
+```
+
+打开终端显示的本机网址。演示模式只使用模拟数据。想查看真实用量时，按 Ctrl+C 停止演示，运行 `npm start` 并打开新网址。浏览器模式无需安装插件。
+
+## 安装到 Codex
+
+需要 Node.js 22+、Git，以及支持 `codex plugin` 的 [Codex CLI](https://developers.openai.com/codex/cli/)。桌面端需要支持本地 MCP 插件和侧栏应用。请先检查源码，再安装本地插件。
+
+```sh
+codex plugin marketplace add 2506404058/codex-insight
+codex plugin add codex-insight@codex-insight
+```
+
+重新启动桌面端，在「更多」或插件列表中查找 **Codex Insight**。如果客户端提供固定选项，可将它固定到侧栏。插件仅声明应用入口，不给每个聊天添加命令。宿主可能仍会显示聊天输入框。
+
+### 从下载的目录安装
+
+与上面的 GitHub 安装方式二选一。Windows 双击 `install.cmd`，其他系统在解压目录运行 `node scripts/plugin.cjs install`。保留该目录，它是本地插件市场的来源。不要把隐藏的 `.agents` 和 `.codex-plugin` 目录漏掉。
+
+### 更新和卸载
+
+通过 GitHub 安装的用户可运行以下命令获取新版。
+
+```sh
+codex plugin marketplace upgrade codex-insight
+codex plugin add codex-insight@codex-insight
+```
+
+本地安装的用户请先更新源码，再运行 `node scripts/plugin.cjs update`。卸载可双击 `uninstall.cmd`，或运行以下命令。只移除本插件及其专用市场，不清除会话日志。
+
+```sh
+codex plugin remove codex-insight@codex-insight
+codex plugin marketplace remove codex-insight
+```
+
+## 如何读图
+
+| 面板 | 统计口径 |
+| --- | --- |
+| 用量总览 | 默认近 30 天。可选今天、近 7 天、全部或自定义日期，按本机时区分日。 |
+| 额度 | 日志中最近一次额度快照，按服务返回的窗口显示剩余百分比。过期显示待更新。 |
+| 七日趋势 | 两张图独立选模型。命中率为缓存输入总量除以输入总量，无输入的日期留空。 |
+| 构成和活跃度 | 缓存已计入输入，推理已计入输出。热力图可按会话或 Token 切换。 |
+| 项目和工具 | 按项目目录名归组，同名项目可能合并。命令按程序名统计，技能读取根据可识别的命令估算。 |
+| 耗时 | 已完成轮次和分类事件分别累计，可能并行。缺少时间字段的记录无法贡献耗时。 |
+
+总览日期不改变固定七日图，模型明细有自己的筛选器。日志缺失、格式变化、分叉会话及跨设备使用可能导致结果与官方统计不一致。这里没有 ChatGPT 网页端各模型独立剩余次数，也不推算费用。
+
+## 数据与隐私
+
+- 只扫描 `CODEX_HOME`（默认 `~/.codex`）下的 `sessions` 和 `archived_sessions`。不需要 API Key。统计代码不向外部服务器发送数据。
+- 插件将统计结果交给桌面宿主显示。浏览器面板只监听本机回环地址，运行期间本机其他进程也可能读取统计数据。退出时按 Ctrl+C。
+- 汇总包含项目名、模型名、工具名、程序名和技能名。截图或分享 `npm run report` 的输出前请检查隐私。不要上传会话文件、令牌或账户配置。
+
+## 常见问题
+
+**未看到入口**　运行 `codex plugin list` 和 `codex mcp list`，确认插件已启用、桌面端能找到 `node`，并重新启动客户端。如果版本暂不支持侧栏入口，使用 `npm start`。
+
+**统计为空**　确认当前用户的 Codex 日志目录，必要时在启动前设置 `CODEX_HOME`。仅使用网页端不会在本机生成这些日志。日志量较大时首次读取可能较慢。
+
+**旧版本兼容**　优先使用宿主提供的 `${PLUGIN_ROOT}`。若 CLI 未展开它，则从默认插件缓存布局定位本版本。自定义缓存布局请使用浏览器模式。
+
+[贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [安全反馈](SECURITY.md)
+
+独立社区项目，与 OpenAI 无官方隶属关系。界面当前为简体中文。

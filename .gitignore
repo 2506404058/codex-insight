@@ -1,0 +1,17 @@
+.test-home/
+.local/
+.codex/
+**/sessions/
+**/archived_sessions/
+node_modules/
+.env*
+*.log
+*.jsonl
+*.sqlite*
+*.zip
+auth.json
+config.toml
+.DS_Store
+Thumbs.db
+dist/
+coverage/

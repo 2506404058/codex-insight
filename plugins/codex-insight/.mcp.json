@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "codex-insight": {
+      "command": "node",
+      "args": [
+        "-e",
+        "const p=require('node:path'),root=process.argv[1],home=process.env.CODEX_HOME||p.join(require('node:os').homedir(),'.codex');require(p.join(p.isAbsolute(root)?root:p.join(home,'plugins','cache','codex-insight','codex-insight','2.2.0'),'server.cjs')).start()",
+        "${PLUGIN_ROOT}"
+      ],
+      "env_vars": [
+        "CODEX_HOME"
+      ]
+    }
+  }
+}

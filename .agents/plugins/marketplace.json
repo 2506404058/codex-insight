@@ -1,0 +1,20 @@
+{
+  "name": "codex-insight",
+  "interface": {
+    "displayName": "Codex Insight"
+  },
+  "plugins": [
+    {
+      "name": "codex-insight",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex-insight"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "codex-insight",
+  "version": "2.2.0",
+  "description": "Local Codex session metrics, token usage, cache hits and quota snapshots.",
+  "author": {
+    "name": "2506404058"
+  },
+  "homepage": "https://github.com/2506404058/codex-insight",
+  "license": "MIT",
+  "interface": {
+    "displayName": "Codex Insight",
+    "shortDescription": "本地统计用量、缓存命中率和额度快照",
+    "logo": "./assets/mark.svg",
+    "brandColor": "#7058dc"
+  },
+  "mcpServers": "./.mcp.json"
+}

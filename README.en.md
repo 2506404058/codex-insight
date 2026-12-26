@@ -1,0 +1,41 @@
+# Codex Insight
+
+[简体中文](README.md) · [Releases](https://github.com/2506404058/codex-insight/releases/latest) · [MIT](LICENSE)
+
+Compare token use and cache hits across models, check the latest recorded quota windows, and see which local projects account for your usage. The dashboard currently uses Simplified Chinese. This is an independent community project.
+
+![Dashboard with synthetic sessions](docs/dashboard.png)
+
+## Try it locally
+
+Download and extract the source or clone the repository. Install [Node.js 22+](https://nodejs.org/). No npm packages or API keys are required. In the repository root run `npm run demo` for synthetic data or `npm start` for local logs. Open the loopback URL printed in the terminal. Press Ctrl+C to stop the server.
+
+## Desktop sidebar
+
+Use a Codex CLI with plugin support, Git, and a desktop client that supports local MCP sidebar apps. Review the package before installing.
+
+```sh
+codex plugin marketplace add 2506404058/codex-insight
+codex plugin add codex-insight@codex-insight
+```
+
+Restart the desktop app and look for **Codex Insight** under More or Plugins. Pinning and the floating composer are controlled by the host. If the entry is missing, check `codex plugin list`, `codex mcp list` and whether the desktop process can resolve `node` on PATH. The launcher uses the host plugin root or falls back to the versioned cache under the Codex home directory.
+
+For a local checkout instead, run `node scripts/plugin.cjs install` or double-click `install.cmd` on Windows. Keep the checkout in place, including hidden directories. To update it, refresh the checkout and run `node scripts/plugin.cjs update`. For a GitHub installation, run `codex plugin marketplace upgrade codex-insight`, then repeat the plugin add command.
+
+To uninstall, run `node scripts/plugin.cjs remove` from a checkout, double-click `uninstall.cmd`, or use the following commands.
+
+```sh
+codex plugin remove codex-insight@codex-insight
+codex plugin marketplace remove codex-insight
+```
+
+## Scope and privacy
+
+- Scans JSONL logs in `sessions` and `archived_sessions` under `CODEX_HOME`, defaulting to `~/.codex`. The demo uses only synthetic records.
+- Cache hit rate is total cached input divided by total input. Missing days are gaps. The two seven-day series have independent model selectors. Overview dates use local time.
+- Rate limits are last-known snapshots. Expired windows need a fresh log entry. The dashboard cannot infer separate ChatGPT web model limits or exact billing.
+- Project names use the final directory segment. Skill reads are estimates. Concurrent activity can overlap. Forks, missing events, changed schemas and other devices can affect totals.
+- The code sends no telemetry. The plugin returns aggregate data to the desktop host. The browser server binds to loopback and is accessible to local processes. Reports include project and tool names. Review before sharing.
+
+See [contributing](CONTRIBUTING.md), [security](SECURITY.md) and the [changelog](CHANGELOG.md).

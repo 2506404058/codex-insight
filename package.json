@@ -1,0 +1,20 @@
+{
+  "name": "codex-insight",
+  "version": "2.2.0",
+  "description": "Local Codex usage dashboard for the desktop sidebar and browser",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:2506404058/codex-insight",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/insight.test.cjs",
+    "start": "node scripts/serve.cjs",
+    "demo": "node scripts/serve.cjs --demo",
+    "report": "node plugins/codex-insight/server.cjs --report",
+    "plugin:install": "node scripts/plugin.cjs install",
+    "plugin:update": "node scripts/plugin.cjs update",
+    "plugin:remove": "node scripts/plugin.cjs remove"
+  }
+}

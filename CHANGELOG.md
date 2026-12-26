@@ -1,0 +1,12 @@
+# Changelog
+
+## 2.2.0
+
+首个公开版本 · First public release
+
+- Codex sidebar app with host theme support and a separate local browser dashboard.
+- Model-level token and cache trends, activity heatmap, quota snapshots and tool summaries.
+- Portable Node.js launcher, dedicated marketplace, install and uninstall helpers.
+- Synthetic demo and automated tests for aggregation, privacy, MCP and HTTP behavior.
+
+本地预览版使用的插件名称与本项目不同。公开版使用独立的 `codex-insight` 标识，不迁移或删除旧安装。
