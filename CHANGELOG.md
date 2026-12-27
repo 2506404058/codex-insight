@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.1
+
+- Prefer the local GitHub CLI login for scheduled and manual checks. Use anonymous access when gh is absent or signed out.
+- Show the check method and anonymous quota reset time when available.
+- Upgrade the complete plugin package once for the new launcher. The dashboard flags older launchers.
+
 ## 2.3.0
 
 - Daily stable release checks while the desktop service runs. Toggle automatic updates or check manually in the dashboard.

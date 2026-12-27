@@ -3,13 +3,35 @@ const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
 const crypto = require('node:crypto')
-const { spawnSync } = require('node:child_process')
+const { spawnSync, execFile } = require('node:child_process')
+const runFile = require('node:util').promisify(execFile)
 const readline = require('node:readline')
 const bundled = require('./.codex-plugin/plugin.json').version
 const repo = '2506404058/codex-insight'
 const api = 'https://api.github.com/repos/' + repo + '/releases/latest'
 const DAY = 86400000
 const files = ['server.cjs', 'dashboard.html']
+// Let gh manage authentication. Never extract or forward a token to asset hosts.
+async function cliRelease() {
+  const standard = path.join(
+    process.env.ProgramFiles || 'C:\\Program Files',
+    'GitHub CLI',
+    'gh.exe',
+  )
+  const command = process.platform === 'win32' && fs.existsSync(standard) ? standard : 'gh'
+  const { stdout } = await runFile(
+    command,
+    ['api', '--hostname', 'github.com', 'repos/' + repo + '/releases/latest'],
+    {
+      cwd: os.homedir(),
+      timeout: 15000,
+      maxBuffer: 4 * 1024 * 1024,
+      windowsHide: true,
+      env: { ...process.env, GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1' },
+    },
+  )
+  return stdout
+}
 const valid = (v) =>
   typeof v === 'string' && /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/.test(v)
 function newer(a, b) {
@@ -27,7 +49,18 @@ async function download(url) {
     signal: AbortSignal.timeout(15000),
     headers: { 'User-Agent': 'codex-insight-updater' },
   })
-  if (!response.ok) throw Error('GitHub HTTP ' + response.status)
+  if (!response.ok) {
+    const error = Error('GitHub HTTP ' + response.status)
+    if (
+      url === api &&
+      (response.status === 429 ||
+        (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0'))
+    ) {
+      error.code = 'GITHUB_RATE_LIMIT'
+      error.resetAt = Number(response.headers.get('x-ratelimit-reset')) * 1000
+    }
+    throw error
+  }
   const host = new URL(response.url)
   if (
     host.protocol !== 'https:' ||
@@ -81,6 +114,7 @@ function updater({
     'codex-insight-updates',
   ),
   get = download,
+  getCliRelease = cliRelease,
   now = Date.now,
 } = {}) {
   const stateFile = path.join(root, 'state.json'),
@@ -125,6 +159,8 @@ function updater({
     const s = read()
     return {
       version: current,
+      launcherVersion: bundled,
+      channel: s.channel || null,
       checking: busy,
       checked: s.checked || null,
       enabled: s.enabled !== false,
@@ -140,6 +176,7 @@ function updater({
   async function check(manual = false) {
     if (busy) return status()
     let owned = false
+    let channel = 'GitHub CLI'
     const due = (s) => manual || (s.enabled !== false && (!s.checked || now() - s.checked >= DAY))
     const latest = read()
     if (newer(latest.active, current)) restore(latest)
@@ -173,8 +210,20 @@ function updater({
       const s = read()
       if (!due(s)) return
 
-      const finish = (message) => save({ ...read(), checked: now(), message })
-      const release = JSON.parse(await get(api))
+      // gh handles its own login and exits non-interactively when no credentials exist.
+      // Only the fixed metadata request may use gh. Public assets always use download().
+      let raw
+      try {
+        raw = await getCliRelease()
+        channel = 'GitHub CLI'
+      } catch (error) {
+        // Do not retry a request rejected for permissions or rate limiting as a guest.
+        if (/HTTP (403|429)\b/.test(error?.stderr || '')) throw error
+        channel = '匿名'
+        raw = await get(api)
+      }
+      const release = JSON.parse(raw)
+      const finish = (message) => save({ ...read(), checked: now(), message, channel })
       const v = release.tag_name?.slice(1)
       if (
         release.draft !== false ||
@@ -227,6 +276,7 @@ function updater({
         save({
           ...read(),
           previous: current,
+          channel,
           active: v,
           checked: now(),
           message: '已安装 v' + v + '，请重新打开插件',
@@ -238,9 +288,15 @@ function updater({
       }
     } catch (e) {
       warning = '更新检查或校验失败，继续使用 v' + current
+      if (e.code === 'GITHUB_RATE_LIMIT') {
+        const reset = new Date(e.resetAt)
+        const when =
+          reset.getTime() > now() ? '，预计 ' + reset.toLocaleString('zh-CN') + ' 恢复' : ''
+        warning = 'GitHub API 请求已达限额' + when + '。可登录 GitHub CLI 后重新检查'
+      }
       if (owned)
         try {
-          save({ ...read(), checked: now(), message: warning })
+          save({ ...read(), checked: now(), message: warning, channel })
         } catch {}
     } finally {
       if (owned)

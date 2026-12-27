@@ -30,6 +30,12 @@ codex plugin remove codex-insight@codex-insight
 codex plugin marketplace remove codex-insight
 ```
 
+## GitHub CLI and anonymous checks
+
+Starting with launcher v2.3.1, scheduled and manual checks prefer the current user's GitHub CLI login for github.com. Without the CLI or a login, the launcher uses the anonymous API. The status line shows GitHub CLI or 匿名. To switch to authenticated checks, run `gh auth login --hostname github.com` and click 检查更新 again.
+
+**Upgrade the complete plugin package once when moving from v2.3.0.** A runtime-only update leaves the launcher unchanged. Follow the instructions above and restart the desktop client.
+
 ## Automatic updates
 
 Since v2.3.0 the desktop plugin downloads and runs code from this repository's latest stable GitHub Release by default. Enable this only if you trust the publisher. The toolbar switch 自动更新 opts out. 检查更新 checks and installs immediately. The demo, CLI report and browser server do not auto-update.

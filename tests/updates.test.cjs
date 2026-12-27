@@ -6,6 +6,9 @@ const os = require('node:os')
 const plugin = path.resolve(__dirname, '../plugins/codex-insight')
 const { updater, newer, digest, files } = require(path.join(plugin, 'launcher.cjs'))
 const bundled = require('../package.json').version
+async function unavailable() {
+  throw Object.assign(Error('gh not installed'), { code: 'ENOENT' })
+}
 function setup(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'insight-updates-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
@@ -48,6 +51,7 @@ function setup(t) {
     updater({
       root,
       now: () => clock,
+      getCliRelease: unavailable,
       get: async (url) => {
         ctx.count++
         return url.endsWith('/latest') ? Buffer.from(JSON.stringify(ctx.release)) : ctx.asset
@@ -55,6 +59,24 @@ function setup(t) {
     })
   return ctx
 }
+test('anonymous quota exhaustion shows reset time without raw responses', async (t) => {
+  const x = setup(t)
+  const reset = 1800000000
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () =>
+      new Response('private response', {
+        status: 403,
+        headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) },
+      }),
+  )
+  const u = updater({ root: x.root, now: () => 1700000000000, getCliRelease: unavailable })
+  await u.check()
+  assert.equal(u.status().channel, '匿名')
+  assert(u.status().message.includes(new Date(reset * 1000).toLocaleString('zh-CN')))
+  assert(!u.status().message.includes('private response'))
+})
 test('strict numeric release ordering', () => {
   assert(newer('2.10.0', '2.9.9'))
   for (const v of ['2.3.0-rc.1', '02.5.0', '../3.0.0', '1.9.0', '2.2.0']) assert(!newer(v, '2.2.0'))
@@ -125,6 +147,7 @@ test('offline check leaves the dashboard usable and releases the lock', async (t
   const x = setup(t),
     u = updater({
       root: x.root,
+      getCliRelease: unavailable,
       get: async () => {
         throw Error('offline')
       },
@@ -134,4 +157,86 @@ test('offline check leaves the dashboard usable and releases the lock', async (t
   assert.match(u.status().message, /失败/)
   assert(!fs.existsSync(path.join(x.root, 'update.lock')))
   assert.equal(u.dispatch({ method: 'tools/list' }).tools[1].name, 'insight_updates')
+})
+
+test('checks prefer gh by default for metadata only, including manual checks', async (t) => {
+  const x = setup(t)
+  let count = 0
+  const urls = []
+  const u = updater({
+    root: x.root,
+    getCliRelease: async () => {
+      count++
+      return JSON.stringify(x.release)
+    },
+    get: async (url) => {
+      urls.push(url)
+      return x.asset
+    },
+  })
+  await u.check()
+  await u.check()
+  await u.check(true)
+  assert.equal(count, 2)
+  assert.deepEqual(urls, [x.release.assets[0].browser_download_url])
+  assert.equal(u.status().version, '9.0.0')
+  assert.equal(u.status().channel, 'GitHub CLI')
+})
+
+test('logged-out gh falls back to anonymous without caching credentials or diagnostics', async (t) => {
+  const x = setup(t)
+  const urls = []
+  const u = updater({
+    root: x.root,
+    getCliRelease: async () => {
+      throw Object.assign(Error('private diagnostics'), { code: 4, stderr: 'gh auth login' })
+    },
+    get: async (url) => {
+      urls.push(url)
+      return JSON.stringify({ ...x.release, tag_name: 'v' + bundled })
+    },
+  })
+  await u.check()
+  await u.check(true)
+  assert.deepEqual(
+    urls,
+    Array(2).fill('https://api.github.com/repos/2506404058/codex-insight/releases/latest'),
+  )
+  assert.equal(u.status().channel, '匿名')
+  assert.equal(u.status().launcherVersion, bundled)
+  assert(!fs.readFileSync(path.join(x.root, 'state.json'), 'utf8').includes('private diagnostics'))
+})
+test('credential changes are picked up at the next check', async (t) => {
+  const x = setup(t)
+  let loggedIn = false
+  const metadata = JSON.stringify({ ...x.release, tag_name: 'v' + bundled })
+  const u = updater({
+    root: x.root,
+    getCliRelease: async () => (loggedIn ? metadata : unavailable()),
+    get: async () => metadata,
+  })
+  await u.check()
+  assert.equal(u.status().channel, '匿名')
+  loggedIn = true
+  await u.check(true)
+  assert.equal(u.status().channel, 'GitHub CLI')
+})
+test('do not retry forbidden, throttled or malformed responses anonymously', async (t) => {
+  for (const failure of ['HTTP 403', 'HTTP 429', 'invalid JSON']) {
+    const x = setup(t)
+    let count = 0
+    const u = updater({
+      root: x.root,
+      getCliRelease: async () => {
+        if (failure === 'invalid JSON') return failure
+        throw Object.assign(Error('denied'), { stderr: failure })
+      },
+      get: async () => {
+        count++
+      },
+    })
+    await u.check()
+    assert.equal(count, 0)
+    assert.match(u.status().message, /失败/)
+  }
 })

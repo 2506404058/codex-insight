@@ -413,7 +413,7 @@
           <option value="custom">自定义</option>
         </select>
         <button id="refresh">刷新</button>
-        <span id="version">v2.3.0</span>
+        <span id="version">v2.3.1</span>
         <button id="checkUpdate" title="检查并安装最新正式版" hidden>检查更新</button>
         <label id="autoLabel" hidden><input type="checkbox" id="autoUpdate" />自动更新</label>
       </div>
@@ -954,7 +954,10 @@
         $('autoUpdate').checked = info.enabled
         $('version').textContent = 'v' + info.version
         $('updateStatus').textContent =
-          info.message + (info.checked && !info.checking ? ' · ' + time(info.checked) : '')
+          (info.channel && !info.checking ? info.channel + ' · ' : '') +
+          info.message +
+          (info.checked && !info.checking ? ' · ' + time(info.checked) : '') +
+          (!info.launcherVersion ? ' · 请升级完整安装包以启用 GitHub CLI 优先检查' : '')
         clearTimeout(poll)
         if (info.checking && active && !document.hidden)
           poll = setTimeout(() => updateAction('status'), 1500)
@@ -992,7 +995,7 @@
       $('range').onchange = () => data && render(data)
       rpc('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'codex-insight', version: '2.3.0' },
+        appInfo: { name: 'codex-insight', version: '2.3.1' },
         appCapabilities: {},
       })
         .then((init) => {

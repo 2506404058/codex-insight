@@ -255,7 +255,7 @@ function handle({ method, params }) {
       return {
         protocolVersion: params.protocolVersion,
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'codex-insight', version: '2.3.0' },
+        serverInfo: { name: 'codex-insight', version: '2.3.1' },
       }
     case 'ping':
       return {}
