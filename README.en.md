@@ -30,6 +30,14 @@ codex plugin remove codex-insight@codex-insight
 codex plugin marketplace remove codex-insight
 ```
 
+## Automatic updates
+
+Since v2.3.0 the desktop plugin downloads and runs code from this repository's latest stable GitHub Release by default. Enable this only if you trust the publisher. The toolbar switch 自动更新 opts out. 检查更新 checks and installs immediately. The demo, CLI report and browser server do not auto-update.
+
+The MCP service checks at startup and hourly while running, contacting GitHub at most once per 24 hours automatically. Only higher vX.Y.Z releases with a matching runtime asset and GitHub SHA-256 digest qualify. The launcher tests a staged copy and backs up the previous runtime before switching. A broken runtime falls back on restart. Reopen the app to reload its interface.
+
+The launcher and marketplace ID stay fixed. Update the installation separately for launcher changes, including the initial upgrade from 2.2.0. For pinned sources replace the dedicated marketplace reference first. Backups and state remain in the codex-insight-updates directory under CODEX_HOME after uninstall. No logs or usage metrics are sent to GitHub.
+
 ## Scope and privacy
 
 - Scans JSONL logs in `sessions` and `archived_sessions` under `CODEX_HOME`, defaulting to `~/.codex`. The demo uses only synthetic records.

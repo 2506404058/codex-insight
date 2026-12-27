@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0
+
+- Daily stable release checks while the desktop service runs. Toggle automatic updates or check manually in the dashboard.
+- Verify the GitHub asset digest, test the staged runtime, preserve a backup and fall back on a failed launch.
+- Update the statistics service and UI without changing the sidebar ID. Standalone browser and demo remain offline.
+
 ## 2.2.0
 
 首个公开版本 · First public release

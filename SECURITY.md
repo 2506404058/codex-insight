@@ -5,3 +5,7 @@ Only use plugin releases and checkouts you trust. The plugin reads local logs as
 Please use GitHub private vulnerability reporting if the Security tab offers it. Otherwise open an issue requesting a private contact channel without including sensitive details. Never post real session logs, authorization headers or credentials.
 
 请勿公开提交真实会话、授权信息或私人路径。共享电脑用完后请及时关闭本地面板服务。
+
+## Runtime trust
+
+Automatic updates execute the published Node.js service and dashboard with the permissions of the current account. GitHub supplies both the asset and its SHA-256 digest. This checks integrity, not independent publisher identity. Trust in the release account is required. Disable 自动更新 for manual checks only. Use the standalone dashboard for offline use.

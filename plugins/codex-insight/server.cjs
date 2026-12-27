@@ -1,7 +1,6 @@
 const fs = require('node:fs'),
   path = require('node:path'),
-  os = require('node:os'),
-  rl = require('node:readline')
+  os = require('node:os')
 const defaultHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex'),
   cache = new Map()
 const day = (d) => new Date(d).toLocaleDateString('sv-SE')
@@ -256,12 +255,31 @@ function handle({ method, params }) {
       return {
         protocolVersion: params.protocolVersion,
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'codex-insight', version: '2.2.0' },
+        serverInfo: { name: 'codex-insight', version: '2.3.0' },
       }
     case 'ping':
       return {}
     case 'tools/list':
-      return { tools: [tool] }
+      return {
+        tools: [
+          tool,
+          {
+            name: 'insight_updates',
+            title: 'Codex Insight 更新',
+            description: '查看更新状态、检查正式版或调整自动更新',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                action: { type: 'string', enum: ['status', 'check', 'enable', 'disable'] },
+              },
+              required: ['action'],
+              additionalProperties: false,
+            },
+            annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
+            _meta: { ui: { visibility: ['app'] } },
+          },
+        ],
+      }
     case 'resources/list':
       return { resources: [{ uri, mimeType, name: 'Codex Insight' }] }
     case 'resources/templates/list':
@@ -286,26 +304,8 @@ function handle({ method, params }) {
   }
   throw Error('Unsupported request')
 }
-module.exports = { report, start, aggregate }
-if (require.main === module) start()
-function start() {
+module.exports = { report, handle, aggregate }
+if (require.main === module) {
   if (process.argv.includes('--report')) console.log(JSON.stringify(report()))
-  else
-    rl.createInterface({ input: process.stdin }).on('line', (line) => {
-      let id = null
-      try {
-        let msg = JSON.parse(line)
-        if (msg.id == null) return
-        id = msg.id
-        console.log(JSON.stringify({ jsonrpc: '2.0', id, result: handle(msg) }))
-      } catch {
-        console.log(
-          JSON.stringify({
-            jsonrpc: '2.0',
-            id,
-            error: { code: -32603, message: '无法完成请求，请检查本地记录或请求参数' },
-          }),
-        )
-      }
-    })
+  else require('./launcher.cjs').start()
 }

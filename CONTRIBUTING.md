@@ -10,3 +10,7 @@ Use Node.js 22 or newer. Run `npm test` and `npm run demo` from the repository r
 Please include a minimal synthetic test case for changes to the log parser. For interface changes, check light and dark themes, narrow screens and empty datasets. Keep the marketplace ID, plugin ID and MCP server name stable. When releasing, update the version in package.json, the plugin manifest, the launcher cache path, the server and the dashboard together.
 
 提交前请运行 `npm test`。涉及统计逻辑时请提供模拟日志测试。请勿提交真实会话、配置、访问凭据、个人路径或包含真实用量的截图。
+
+## Publishing a stable runtime
+
+Run `npm test` and `npm run build:runtime` at the exact release commit. Upload `dist/codex-insight-runtime-X.Y.Z.json` and the source ZIP to a draft release tagged `vX.Y.Z`. Publish only after the assets are present. Keep the two-file runtime compatible with the installed launcher. Changes to the launcher or marketplace manifest need a package upgrade.

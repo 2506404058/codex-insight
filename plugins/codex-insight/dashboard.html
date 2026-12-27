@@ -413,8 +413,16 @@
           <option value="custom">自定义</option>
         </select>
         <button id="refresh">刷新</button>
+        <span id="version">v2.3.0</span>
+        <button id="checkUpdate" title="检查并安装最新正式版" hidden>检查更新</button>
+        <label id="autoLabel" hidden><input type="checkbox" id="autoUpdate" />自动更新</label>
       </div>
     </header>
+    <div
+      id="updateStatus"
+      aria-live="polite"
+      style="text-align: right; font-size: 12px; margin-bottom: 6px"
+    ></div>
     <div id="bounds" hidden>
       <input type="date" id="from" aria-label="开始日期" /> 至
       <input type="date" id="to" aria-label="结束日期" />
@@ -937,6 +945,35 @@
           parent.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*')
         }
       }
+      let poll
+      function showUpdate(info) {
+        if (!info) return
+        $('checkUpdate').hidden = false
+        $('autoLabel').hidden = false
+        $('checkUpdate').disabled = info.checking
+        $('autoUpdate').checked = info.enabled
+        $('version').textContent = 'v' + info.version
+        $('updateStatus').textContent =
+          info.message + (info.checked && !info.checking ? ' · ' + time(info.checked) : '')
+        clearTimeout(poll)
+        if (info.checking && active && !document.hidden)
+          poll = setTimeout(() => updateAction('status'), 1500)
+      }
+      async function updateAction(action) {
+        try {
+          const result = await rpc('tools/call', { name: 'insight_updates', arguments: { action } })
+          if (!result?.structuredContent) throw Error()
+          showUpdate(result.structuredContent)
+        } catch {
+          $('checkUpdate').disabled = false
+          $('updateStatus').textContent = '无法获取更新状态，请稍后刷新'
+        }
+      }
+      $('checkUpdate').onclick = () => {
+        $('checkUpdate').disabled = true
+        updateAction('check')
+      }
+      $('autoUpdate').onchange = () => updateAction($('autoUpdate').checked ? 'enable' : 'disable')
       async function refresh() {
         if (!active || document.hidden || loading) return
         loading = true
@@ -944,6 +981,7 @@
           let result = await rpc('tools/call', { name: 'usage_report', arguments: {} })
           if (!result?.structuredContent) throw Error()
           render(result.structuredContent)
+          showUpdate(result.structuredContent.update)
         } catch {
           $('status').textContent = '刷新失败，请重新打开用量统计插件'
         } finally {
@@ -954,7 +992,7 @@
       $('range').onchange = () => data && render(data)
       rpc('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'codex-insight', version: '2.2.0' },
+        appInfo: { name: 'codex-insight', version: '2.3.0' },
         appCapabilities: {},
       })
         .then((init) => {

@@ -30,7 +30,15 @@ codex plugin add codex-insight@codex-insight
 
 ### 更新和卸载
 
-通过 GitHub 安装的用户可运行以下命令获取新版。
+从 v2.3.0 开始，桌面插件默认自动更新。它会下载并运行本仓库正式发布的代码。请仅在信任本仓库时启用。右上角可关闭「自动更新」，也可点「检查更新」立即检查并安装。浏览器面板、演示和命令行报表不会自动更新。
+
+- 插件服务启动时检查是否到期，持续运行时每小时判断一次。两次自动联网检查间隔至少 24 小时，关闭 Codex 后不会唤醒电脑。
+- 只接受本仓库 GitHub Releases 最新发布的更高版本 vX.Y.Z。跳过草稿和预发布。更新器只请求公开版本元数据和更新包，不上传日志或统计信息。
+- 对照 GitHub 的 SHA-256 校验更新包，临时目录自检通过后备份旧版，切换统计服务和仪表盘。失败继续用原版，重启自检失败时回退。重新打开插件查看新界面。
+- 启动器、市场注册和侧栏标识保持不变。Codex 插件列表显示安装包版本，仪表盘显示实际运行版本。更新目录为 CODEX_HOME 下的 codex-insight-updates（默认 ~/.codex/codex-insight-updates），包含状态、已下载版本和备份。卸载不会删除这些文件。
+- 升级启动器或从 2.2.0 迁移时需要更新安装包。若安装时指定了 --ref，请先移除专用市场，再按新标签重新添加并安装插件。不要移除其他市场。
+
+通过 GitHub 安装且未指定版本的用户可运行以下命令更新安装包。
 
 ```sh
 codex plugin marketplace upgrade codex-insight
@@ -59,7 +67,7 @@ codex plugin marketplace remove codex-insight
 
 ## 数据与隐私
 
-- 只扫描 `CODEX_HOME`（默认 `~/.codex`）下的 `sessions` 和 `archived_sessions`。不需要 API Key。统计代码不向外部服务器发送数据。
+- 只扫描 `CODEX_HOME`（默认 `~/.codex`）下的 `sessions` 和 `archived_sessions`。不需要 API Key。统计数据不会随更新请求发送。
 - 插件将统计结果交给桌面宿主显示。浏览器面板只监听本机回环地址，运行期间本机其他进程也可能读取统计数据。退出时按 Ctrl+C。
 - 汇总包含项目名、模型名、工具名、程序名和技能名。截图或分享 `npm run report` 的输出前请检查隐私。不要上传会话文件、令牌或账户配置。
 
