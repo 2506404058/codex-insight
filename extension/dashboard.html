@@ -21,6 +21,29 @@
         <option value="0">全部</option>
       </select>
     </div>
+    <section id="linked" hidden>
+      <div
+        style="
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        "
+      >
+        <h2>跨端用量</h2>
+        <select aria-label="跨端数据来源">
+          <option>全部</option>
+          <option>Codex</option>
+          <option>ChatGPT</option>
+          <option>Chrome</option>
+          <option>Edge</option>
+        </select>
+      </div>
+      <div data-values></div>
+      <small></small>
+    </section>
+    <h2 style="margin-top: 18px">当前浏览器</h2>
     <div id="cards"></div>
     <div class="split">
       <section>

@@ -1,5 +1,7 @@
 # Contributing / 贡献指南
 
+For paired sync, use Node.js 22.13+ or 24. Run `npm test` with the built-in SQLite module. With Playwright available, set BROWSER_EXE to Chrome for Testing and EDGE_EXE to Edge, then run `node tests/sync-browser.cjs`. It uses temporary profiles, a test-only pairing key, synthetic records and an ephemeral loopback port. Keep real pair.json files, pairing keys, databases and browser records out of test fixtures and archives.
+
 Use Node.js 22 or newer. Run `npm test` and `npm run demo` from the repository root. There is no dependency installation step.
 
 - `plugins/codex-insight/server.cjs` reads logs, aggregates events and serves MCP over stdio.

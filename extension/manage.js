@@ -5,14 +5,36 @@ async function request(msg) {
   return result.value
 }
 async function update() {
-  const { paused } = await chrome.storage.local.get('paused')
+  const { paused, syncOff, syncState, synced, snapshot } = await chrome.storage.local.get([
+    'paused',
+    'syncOff',
+    'syncState',
+    'synced',
+    'snapshot',
+  ])
+  $('connection').textContent = [
+    syncOff ? '已暂停同步' : syncState || '未配对或等待连接',
+    synced ? '上次成功 ' + new Date(synced).toLocaleString() : '',
+    ...(snapshot?.devices || []).map((d) => d.name + ' ' + new Date(d.at).toLocaleString()),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  $('toggleSync').textContent = syncOff ? '恢复同步' : '暂停同步'
+  $('toggleSync').onclick = () => request({ type: 'toggleSync', off: !syncOff })
+  $('syncNow').disabled = !!syncOff
   $('pause').textContent = paused ? '恢复记录' : '暂停记录'
   $('pause').onclick = () => request({ type: 'pause', value: !paused })
 }
 chrome.storage.onChanged.addListener(update)
+$('syncNow').onclick = async () => {
+  $('connection').textContent = '正在连接…'
+  const result = await request({ type: 'sync' })
+  await update()
+  if (result !== '已同步') $('connection').textContent = result
+}
 update()
 $('clear').onclick = async () => {
-  if (confirm('永久删除本扩展的全部统计并暂停记录？')) {
+  if (confirm('清空当前浏览器配置的统计并暂停记录？下次成功同步时也会清除本配置的共享记录。')) {
     await request({ type: 'clear' })
     $('status').textContent = '统计已清空，记录已暂停。'
   }

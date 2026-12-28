@@ -86,8 +86,7 @@ function read(file) {
         const prog = path.win32.basename(String(exe || '')).replace(/\.exe$/i, '')
         bump(a.commands, /^[\w.-]+$/.test(prog) ? prog : '其他')
         if (/Get-Content|\bcat\b|\btype\b/i.test(cmd))
-          for (const m of cmd.matchAll(/skills[\\/]([a-z0-9_.-]+)[\\/]SKILL\.md/gi))
-            bump(a.skills, m[1])
+          for (const m of cmd.matchAll(/skills[\\/]([a-z0-9_.-]+)[\\/]SKILL\.md/gi)) bump(a.skills, m[1])
       }
       continue
     }
@@ -181,8 +180,7 @@ function aggregate(sessions, skipped = 0) {
     let m = new Map()
     for (let r of rows)
       if (r.date >= start && r.date <= today) {
-        if (!m.has(r.name))
-          m.set(r.name, { name: r.name, input: 0, output: 0, cached: 0, total: 0 })
+        if (!m.has(r.name)) m.set(r.name, { name: r.name, input: 0, output: 0, cached: 0, total: 0 })
         for (const k of ['input', 'output', 'cached', 'total']) m.get(r.name)[k] += r[k]
       }
     return [...m.values()].sort((a, b) => b.total - a.total)
@@ -255,8 +253,7 @@ function accountWindows() {
     child.on('error', () => finish())
     child.on('exit', () => finish())
     child.stdin.on('error', () => finish())
-    const send = (method, id, params) =>
-      child.stdin.write(JSON.stringify({ method, id, params }) + '\n')
+    const send = (method, id, params) => child.stdin.write(JSON.stringify({ method, id, params }) + '\n')
     require('node:readline')
       .createInterface({ input: child.stdout })
       .on('line', (line) => {
@@ -275,9 +272,7 @@ function accountWindows() {
           const q = msg.result?.rateLimitsByLimitId?.codex ?? msg.result?.rateLimits
           if (!q || (q.limitId && q.limitId !== 'codex')) return finish()
           const convert = (w) =>
-            Number.isFinite(w?.usedPercent) &&
-            Number.isFinite(w?.resetsAt) &&
-            w.windowDurationMins > 0
+            Number.isFinite(w?.usedPercent) && Number.isFinite(w?.resetsAt) && w.windowDurationMins > 0
               ? {
                   used_percent: Math.min(100, Math.max(0, w.usedPercent)),
                   window_minutes: w.windowDurationMins,
@@ -289,7 +284,7 @@ function accountWindows() {
           finish(primary || secondary ? { primary, secondary } : null)
         }
       })
-    send('initialize', 1, { clientInfo: { name: 'codex-insight', version: '2.3.2' } })
+    send('initialize', 1, { clientInfo: { name: 'codex-insight', version: '3.1.0' } })
   })
 }
 
@@ -329,6 +324,196 @@ function makeQuotaRefresh(read = accountWindows, now = Date.now) {
   }
 }
 const refreshQuota = makeQuotaRefresh()
+// Kept here so older two-file launchers can load the complete runtime.
+const syncRoot = path.join(defaultHome, 'codex-insight-sync')
+const syncPort = 47391
+const crypto = require('node:crypto')
+function compactCodex(d) {
+  const days = {}
+  for (const a of d.activity) {
+    const r = (days[a.date] ??= { input: 0, output: 0, total: 0, cached: 0 })
+    for (const k of Object.keys(r)) r[k] += a[k] || 0
+  }
+  return { days, quota: d.limits.codex, updated: d.updated }
+}
+function validateRows(rows) {
+  if (!Array.isArray(rows) || rows.length > 100000) throw Error('Invalid snapshot')
+  return rows.map(({ id, day, role, tokens, dated, source }) => {
+    if (
+      !/^[\w-]{1,128}$/.test(id) ||
+      typeof id !== 'string' ||
+      typeof day !== 'string' ||
+      !/^\d{4}-\d\d-\d\d$/.test(day) ||
+      !['user', 'assistant'].includes(role) ||
+      !Number.isSafeInteger(tokens) ||
+      tokens < 0 ||
+      tokens > 100000000
+    )
+      throw Error('Invalid message')
+    return {
+      id,
+      day,
+      role,
+      tokens,
+      dated: dated === true,
+      source: source === 'import' ? 'import' : 'live',
+    }
+  })
+}
+function summarizeWeb(profiles) {
+  const devices = [],
+    merged = new Map()
+  const group = (name) => {
+    if (!merged.has(name)) merged.set(name, new Map())
+    return merged.get(name)
+  }
+  group('ChatGPT')
+  for (const p of profiles) {
+    devices.push({ name: p.browser, at: p.seen })
+    for (const row of JSON.parse(p.body)) {
+      for (const list of [group('ChatGPT'), group(p.browser)]) {
+        const old = list.get(row.id)
+        const priority = (r) => Number(r.dated) + 2 * Number(r.source === 'import')
+        if (!old || priority(row) > priority(old)) list.set(row.id, row)
+        else if (priority(row) === priority(old))
+          list.set(row.id, {
+            ...old,
+            day: old.day < row.day ? old.day : row.day,
+            tokens: Math.max(old.tokens, row.tokens),
+          })
+      }
+    }
+  }
+  const web = {}
+  for (const [name, list] of merged) {
+    const days = (web[name] = {})
+    for (const row of list.values()) {
+      const d = (days[row.day] ??= { sent: 0, replies: 0, input: 0, output: 0, undated: 0 })
+      d[row.role === 'user' ? 'sent' : 'replies']++
+      d[row.role === 'user' ? 'input' : 'output'] += row.tokens
+      if (!row.dated) d.undated++
+    }
+  }
+  return { devices, web }
+}
+function openStore(root) {
+  const { DatabaseSync } = require('node:sqlite')
+  const db = new DatabaseSync(path.join(root, 'usage.sqlite'))
+  db.exec(
+    'PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY,browser TEXT,seen INTEGER,revision TEXT,body TEXT); CREATE TABLE IF NOT EXISTS desktop(id INTEGER PRIMARY KEY,body TEXT)',
+  )
+  const read = () => summarizeWeb(db.prepare('SELECT browser,seen,body FROM profiles ORDER BY id').all())
+  const save = (d) =>
+    db.prepare('INSERT OR REPLACE INTO desktop VALUES(1,?)').run(JSON.stringify(compactCodex(d)))
+  function exchange({ id, browser, revision, rows }, getReport) {
+    if (
+      ![id, revision].every((x) => typeof x === 'string' && /^[a-f0-9-]{36}$/.test(x)) ||
+      !['Chrome', 'Edge'].includes(browser)
+    )
+      throw Error('Invalid device')
+    if (rows !== undefined) {
+      const body = JSON.stringify(validateRows(rows))
+      db.prepare('INSERT OR REPLACE INTO profiles VALUES(?,?,?,?,?)').run(
+        id,
+        browser,
+        Date.now(),
+        revision,
+        body,
+      )
+    } else if (
+      !db.prepare('UPDATE profiles SET seen=? WHERE id=? AND revision=?').run(Date.now(), id, revision)
+        .changes
+    )
+      return { resend: true }
+    let codex = JSON.parse(db.prepare('SELECT body FROM desktop WHERE id=1').get()?.body || 'null')
+    if (!codex || Date.now() - Date.parse(codex.updated) > 60000) {
+      const d = getReport()
+      if (
+        codex?.quota &&
+        (!d.limits.codex || Date.parse(codex.quota.time) > Date.parse(d.limits.codex.time))
+      )
+        d.limits.codex = codex.quota
+      save(d)
+      codex = compactCodex(d)
+    }
+    return { ...read(), codex }
+  }
+  return { read, exchange, save, close: () => db.close() }
+}
+function makeBridge(root, getReport = report) {
+  const key = fs.readFileSync(path.join(root, 'pair.key'))
+  if (key.length !== 32) throw Error('Invalid pairing key')
+  const store = openStore(root)
+  const used = new Map()
+  const server = require('node:http').createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    try {
+      if (
+        req.method !== 'POST' ||
+        req.url !== '/v1/sync' ||
+        req.headers.host !== '127.0.0.1:' + server.address().port ||
+        !/^chrome-extension:\/\/[a-p]{32}$/.test(req.headers.origin || '') ||
+        req.headers['content-type'] !== 'application/octet-stream'
+      )
+        throw Error()
+      const chunks = []
+      let size = 0
+      for await (const c of req) {
+        if ((size += c.length) > 16 * 1024 * 1024) throw Error()
+        chunks.push(c)
+      }
+      const packet = Buffer.concat(chunks),
+        iv = packet.subarray(0, 12),
+        nonce = iv.toString('hex')
+      const dec = crypto.createDecipheriv('aes-256-gcm', key, iv)
+      dec.setAAD(Buffer.from('insight/request'))
+      dec.setAuthTag(packet.subarray(-16))
+      const payload = JSON.parse(
+        Buffer.concat([dec.update(packet.subarray(12, -16)), dec.final()]).toString(),
+      )
+      const now = Date.now()
+      for (const [k, v] of used) if (v < now) used.delete(k)
+      if (!Number.isSafeInteger(payload.at) || Math.abs(now - payload.at) > 60000 || used.has(nonce))
+        throw Error()
+      used.set(nonce, now + 125000)
+      const reply = store.exchange(payload, getReport)
+      const next = crypto.randomBytes(12),
+        enc = crypto.createCipheriv('aes-256-gcm', key, next)
+      enc.setAAD(Buffer.concat([Buffer.from('insight/response'), iv]))
+      res.end(Buffer.concat([next, enc.update(JSON.stringify(reply)), enc.final(), enc.getAuthTag()]))
+    } catch {
+      res.writeHead(403)
+      res.end()
+    }
+  })
+  server.requestTimeout = 15000
+  server.on('close', () => store.close())
+  return server
+}
+let desktopStore,
+  bridgeStarted = false
+function connectDesktop() {
+  if (bridgeStarted || !fs.existsSync(path.join(syncRoot, 'pair.key'))) return
+  try {
+    desktopStore = openStore(syncRoot)
+    bridgeStarted = true
+    fs.writeFileSync(path.join(syncRoot, 'desktop.started'), String(Date.now()))
+    const listen = () => {
+      try {
+        const server = makeBridge(syncRoot)
+        server.once('error', () => {
+          server.close()
+          setTimeout(listen, 30000).unref()
+        })
+        server.listen(syncPort, '127.0.0.1').unref()
+      } catch {
+        setTimeout(listen, 30000).unref()
+      }
+    }
+    listen()
+  } catch {}
+}
+
 const uri = 'ui://usage/dashboard.html',
   mimeType = 'text/html;profile=mcp-app'
 const tool = {
@@ -354,10 +539,11 @@ const tool = {
 function handle({ method, params }) {
   switch (method) {
     case 'initialize':
+      if (params?.clientInfo) connectDesktop()
       return {
         protocolVersion: params.protocolVersion,
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'codex-insight', version: '2.3.2' },
+        serverInfo: { name: 'codex-insight', version: '3.1.0' },
       }
     case 'ping':
       return {}
@@ -401,13 +587,45 @@ function handle({ method, params }) {
     case 'tools/call':
       if (params.name === 'usage_report') {
         const d = refreshQuota(report(), params.arguments?.refreshQuota === true)
+        connectDesktop()
+        if (desktopStore)
+          try {
+            desktopStore.save(d)
+            d.sync = desktopStore.read()
+          } catch {
+            d.syncError = true
+          }
         return { structuredContent: d, content: [{ type: 'text', text: '统计数据已加载' }] }
       }
   }
   throw Error('Unsupported request')
 }
-module.exports = { report, handle, aggregate, makeQuotaRefresh, refreshQuota }
+module.exports = {
+  report,
+  handle,
+  aggregate,
+  makeQuotaRefresh,
+  refreshQuota,
+  makeBridge,
+  openStore,
+  compactCodex,
+}
 if (require.main === module) {
   if (process.argv.includes('--report')) console.log(JSON.stringify(report()))
-  else require('./launcher.cjs').start()
+  else if (process.argv.includes('--sync')) {
+    const server = makeBridge(syncRoot).listen(syncPort, '127.0.0.1')
+    if (process.argv.includes('--handoff')) {
+      const start = Date.now()
+      const tick = setInterval(() => {
+        const marker = path.join(syncRoot, 'desktop.started')
+        if (
+          (fs.existsSync(marker) && Number(fs.readFileSync(marker, 'utf8')) > start) ||
+          Date.now() - start > 86400000
+        ) {
+          clearInterval(tick)
+          server.close()
+        }
+      }, 3000)
+    }
+  } else require('./launcher.cjs').start()
 }

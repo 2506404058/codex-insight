@@ -1,4 +1,5 @@
 importScripts('metrics.js')
+importScripts('sync.js')
 const db = chrome.storage.local
 chrome.action.onClicked.addListener(() =>
   chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') }),
@@ -6,11 +7,26 @@ chrome.action.onClicked.addListener(() =>
 let queue = Promise.resolve()
 async function handle(msg, sender) {
   const admin = sender.url === chrome.runtime.getURL('manage.html')
+  if (admin && msg.type === 'toggleSync') {
+    await db.set({ syncOff: msg.off })
+    if (!msg.off) void Sync.run()
+    return
+  }
+  if ((admin || sender.url === chrome.runtime.getURL('dashboard.html')) && msg.type === 'sync')
+    return Sync.run()
   if (msg.type === 'manage' && sender.url === chrome.runtime.getURL('dashboard.html'))
     return chrome.runtime.openOptionsPage()
   if (admin && msg.type === 'clear') {
-    await db.clear()
+    const { profile, syncOff } = await db.get(['profile', 'syncOff'])
     await db.set({ paused: true })
+    const keys = Object.keys(await db.get(null)).filter(
+      (k) => !['profile', 'syncOff', 'paused'].includes(k),
+    )
+    await db.remove(keys)
+    if (profile) {
+      await db.set({ revision: crypto.randomUUID() })
+      if (!syncOff) void Sync.run()
+    }
     return
   }
   if (admin && msg.type === 'pause') return db.set({ paused: msg.value })
@@ -33,7 +49,7 @@ async function handle(msg, sender) {
     const next = Insight.merge(patch[key] || before[key], row, importing ? 'import' : 'live')
     if (Object.keys(next).some((field) => next[field] !== before[key]?.[field])) patch[key] = next
   })
-  if (Object.keys(patch).length) await db.set(patch)
+  if (Object.keys(patch).length) await db.set({ ...patch, revision: crypto.randomUUID() })
   return Object.keys(patch).length
 }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {

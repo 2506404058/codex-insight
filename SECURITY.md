@@ -6,6 +6,10 @@ Please use GitHub private vulnerability reporting if the Security tab offers it.
 
 请勿公开提交真实会话、授权信息或私人路径。共享电脑用完后请及时关闭本地面板服务。
 
+## Local pairing
+
+The optional 3.1 sync service is separate from the unauthenticated browser preview. It uses a shared local key, AES-GCM packets and a short replay window on 127.0.0.1:47391. Keep pair.json, pair.key and usage.sqlite private. Treat all paired extension folders as trusted. SQLite data is stored in plaintext. For a compromised key, stop all bridge instances, revoke the local pair.key, pair trusted folders again and restart. Never distribute a paired extension directory.
+
 ## Quota refresh
 
 Starting in 2.3.2, the desktop dashboard can launch the Codex CLI on PATH and request account/rateLimits/read when a snapshot is missing, expired or manually refreshed. Codex handles authentication. The dashboard uses the window lengths, reset times and usage percentages. No chat prompt, purchase or quota reset is requested. Standalone reports do not use this account query.

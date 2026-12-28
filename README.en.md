@@ -4,6 +4,14 @@
 
 Compare token use and cache hits across models, check the latest recorded quota windows, and see which local projects account for your usage. The dashboard currently uses Simplified Chinese. This is an independent community project.
 
+## Local sync across Codex, Chrome and Edge
+
+Version 3.1.0 adds an optional **跨端用量** panel. It shows logged Codex tokens, estimated ChatGPT text tokens, the last known Codex quota and per-browser activity. Combined web counts deduplicate message IDs. Combined token totals are estimates.
+
+Use Node.js 22.13+ (24 recommended). Install the desktop plugin and extension from this branch, run `npm run pair` in the repository root, restart Codex and reload the unpacked extensions. If the extension lives elsewhere, use `npm run pair -- "path to extension"` for each distinct directory. Keep the same install path to preserve existing browser records. Never share a paired folder or its `pair.json`.
+
+Open **数据管理 → 立即同步** to request a sync. The desktop service listens on `127.0.0.1:47391`. Run `npm run sync` when using the bridge without the desktop plugin. Offline records retry about once per minute. Each profile contributes its own snapshot. Clearing one removes its contribution upon the next successful sync.
+
 ## ChatGPT extension for Chrome and Edge
 
 Download the current branch with **Code → Download ZIP** and extract it. Open `chrome://extensions` or `edge://extensions`, enable developer mode and choose **Load unpacked**. Select the [extension](extension/) directory containing `manifest.json`. Refresh ChatGPT and click **Codex Insight** in the sidebar or use the browser toolbar icon. No Node.js or API key is required.
@@ -12,7 +20,7 @@ Download the current branch with **Code → Download ZIP** and extract it. Open 
 
 The extension counts loaded messages and estimates tokens from visible text. Messages without timestamps use the date first seen. These estimates do not indicate account quota. Open **数据管理** to pause collection, clear records or import extracted `conversations.json` files.
 
-Message and conversation IDs, roles, dates, model names and usage metrics stay in the browser profile. Message bodies are discarded. Accounts in the same profile share statistics. The extension keeps its records separate from local Codex logs. [Detailed guide in Chinese](docs/extension.md)
+Accounts in the same browser profile share statistics. With pairing enabled, each browser sends a random profile ID, browser name, message IDs, dates, timestamp availability, roles, live/import flags and token estimates to local SQLite. Conversation IDs and model names stay in the profile. The extension discards message bodies. [Detailed guide in Chinese](docs/extension.md)
 
 ## Local Codex dashboard
 

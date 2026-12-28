@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.0
+
+- Add the Chrome and Edge dashboard, local history import and optional pairing with the desktop runtime.
+- Synchronize profile snapshots through a loopback service, deduplicate message IDs and show quota snapshots and token estimates separately.
+- Keep the two-file desktop update format and preserve unpaired browser use.
+
 ## 2.3.2
 
 - Refresh expired and missing quota snapshots using the signed-in Codex CLI, without waiting for a new chat.

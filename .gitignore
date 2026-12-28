@@ -12,6 +12,8 @@ node_modules/
 auth.json
 config.toml
 .DS_Store
+pair.json
+pair.key
 Thumbs.db
 dist/
 coverage/

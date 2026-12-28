@@ -7,6 +7,72 @@ function add(parent, tag, value = '', className = '') {
   return el
 }
 const fmt = (n) => n.toLocaleString('zh-CN')
+function renderSync(container, snapshot, codex, start, end, state) {
+  const box = container.querySelector('[data-values]')
+  const source = container.querySelector('select')
+  const status = container.querySelector('small')
+  container.hidden = false
+  const draw = () => {
+    box.replaceChildren()
+    const pick = source.value
+    const sum = (rows, key) =>
+      Object.entries(rows || {}).reduce(
+        (n, [date, r]) => n + (date >= start && date <= end ? r[key] || 0 : 0),
+        0,
+      )
+    const web = snapshot?.web?.[pick === '全部' ? 'ChatGPT' : pick]
+    const count = (n) => n.toLocaleString('zh-CN')
+    const line = (label, text) => {
+      const row = document.createElement('div')
+      row.style.cssText =
+        'display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 0'
+      const strong = document.createElement('strong')
+      strong.textContent = text
+      row.append(label, strong)
+      box.append(row)
+    }
+    const local = sum(codex.days, 'total'),
+      input = sum(web, 'input'),
+      output = sum(web, 'output')
+    if (pick === '全部' || pick === 'Codex') {
+      line('Codex · 日志 Token', count(local))
+      const q = codex.quota
+      for (const w of [q?.primary, q?.secondary]) {
+        if (!w) continue
+        const label = { 300: '5 小时', 10080: '每周' }[w.window_minutes] || w.window_minutes + ' 分钟'
+        line(
+          'Codex · ' + label + '剩余',
+          w.resets_at * 1000 > Date.now() ? Math.max(0, 100 - w.used_percent) + '%' : '快照已过期',
+        )
+      }
+      if (!q?.primary && !q?.secondary) line('Codex 额度', '暂无快照')
+    }
+    if (pick !== 'Codex') {
+      if (web) {
+        line((pick === '全部' ? 'ChatGPT' : pick) + ' · 估算 Token', count(input + output))
+        line('网页输入 / 输出估算', count(input) + ' / ' + count(output))
+        line('发送 / 回复', count(sum(web, 'sent')) + ' / ' + count(sum(web, 'replies')))
+        if (pick === '全部') line('合计估算 · 含日志用量', count(local + input + output))
+      } else line(pick, '暂无同步记录')
+    }
+    status.textContent = [
+      state,
+      ...(snapshot?.devices || []).map(
+        (d) =>
+          d.name +
+          ' ' +
+          (Date.now() - d.at < 150000 ? '最近在线' : '上次同步') +
+          ' ' +
+          new Date(d.at).toLocaleString(),
+      ),
+      codex.quota?.time ? '额度快照 ' + new Date(codex.quota.time).toLocaleString() : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  source.onchange = draw
+  draw()
+}
 function render(data) {
   const { shift, day, summarize } = Insight,
     today = new Date(),
@@ -33,6 +99,18 @@ function render(data) {
     d.models.forEach((v, m) => models.set(m, (models.get(m) || 0) + v))
   }
   $('state').textContent = 'ChatGPT · ' + (data.paused ? '已暂停' : '本机统计')
+  const syncStatus = data.syncOff ? '已暂停同步' : data.syncState || '未连接'
+  $('state').textContent += ' · ' + syncStatus
+  $('linked').hidden = !data.snapshot
+  if (data.snapshot)
+    renderSync(
+      $('linked'),
+      data.snapshot,
+      data.snapshot.codex,
+      span ? date(1 - span) : '',
+      date(0),
+      syncStatus + ' · ' + new Date(data.synced).toLocaleString(),
+    )
   for (const id of ['cards', 'models', 'heat', 'trend']) $(id).replaceChildren()
   for (const [title, value, hint] of [
     ['文本 Token 估算', fmt(input + output), '输入 ' + fmt(input) + ' · 输出 ' + fmt(output)],
@@ -106,6 +184,7 @@ chrome.storage.onChanged.addListener(() => {
   timer = setTimeout(refresh, 180)
 })
 $('range').onchange = refresh
+chrome.runtime.sendMessage({ type: 'sync' }).catch(() => {})
 $('manage').onclick = () => chrome.runtime.sendMessage({ type: 'manage' })
 refresh().then(() => {
   $('scroll').scrollLeft = $('scroll').scrollWidth

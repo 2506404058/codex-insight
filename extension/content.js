@@ -32,7 +32,9 @@
     ].find(visible)
     // The outer shortcuts nav also contains the floating header and footer.
     // Mount inside the link group so the header can't cover our button.
-    const shortcuts = nav?.querySelector('nav a[href="/images"], nav a[href^="/?noauth_"]')?.closest('nav')
+    const shortcuts = nav
+      ?.querySelector('nav a[href="/images"], nav a[href^="/?noauth_"]')
+      ?.closest('nav')
     const parent = shortcuts || nav || document.body
     if (host.parentNode !== parent) {
       host.style.cssText = nav

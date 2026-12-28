@@ -1,9 +1,8 @@
 <!doctype html>
 <html lang="zh-CN">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  /><title>Codex Insight</title>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    Codex Insight
+  </title>
   <style>
     :root {
       color-scheme: light dark;
@@ -392,13 +391,7 @@
               <path d="M47 53V36" stroke="#9ccdfc" />
               <path d="M61 53V19" stroke="#62dfbf" />
             </g>
-            <path
-              d="M18 64H62"
-              stroke="#fff"
-              opacity=".45"
-              stroke-width="3"
-              stroke-linecap="round"
-            />
+            <path d="M18 64H62" stroke="#fff" opacity=".45" stroke-width="3" stroke-linecap="round" />
           </svg>
           Codex Insight
         </h1>
@@ -413,7 +406,7 @@
           <option value="custom">自定义</option>
         </select>
         <button id="refresh">刷新</button>
-        <span id="version">v2.3.2</span>
+        <span id="version">v3.1.0</span>
         <button id="checkUpdate" title="检查并安装最新正式版" hidden>检查更新</button>
         <label id="autoLabel" hidden><input type="checkbox" id="autoUpdate" />自动更新</label>
       </div>
@@ -428,6 +421,28 @@
       <input type="date" id="to" aria-label="结束日期" />
     </div>
     <small id="interval"></small>
+    <section id="linked" hidden>
+      <div
+        style="
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        "
+      >
+        <h2>跨端用量</h2>
+        <select aria-label="跨端数据来源">
+          <option>全部</option>
+          <option>Codex</option>
+          <option>ChatGPT</option>
+          <option>Chrome</option>
+          <option>Edge</option>
+        </select>
+      </div>
+      <div data-values></div>
+      <small></small>
+    </section>
     <div id="stats"></div>
     <div id="limits"></div>
     <small id="quotaNote" role="status"></small>
@@ -584,6 +599,73 @@
             .join(',') +
           ')'
       }
+      function renderSync(container, snapshot, codex, start, end, state) {
+        const box = container.querySelector('[data-values]')
+        const source = container.querySelector('select')
+        const status = container.querySelector('small')
+        container.hidden = false
+        const draw = () => {
+          box.replaceChildren()
+          const pick = source.value
+          const sum = (rows, key) =>
+            Object.entries(rows || {}).reduce(
+              (n, [date, r]) => n + (date >= start && date <= end ? r[key] || 0 : 0),
+              0,
+            )
+          const web = snapshot?.web?.[pick === '全部' ? 'ChatGPT' : pick]
+          const count = (n) => n.toLocaleString('zh-CN')
+          const line = (label, text) => {
+            const row = document.createElement('div')
+            row.style.cssText =
+              'display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 0'
+            const strong = document.createElement('strong')
+            strong.textContent = text
+            row.append(label, strong)
+            box.append(row)
+          }
+          const local = sum(codex.days, 'total'),
+            input = sum(web, 'input'),
+            output = sum(web, 'output')
+          if (pick === '全部' || pick === 'Codex') {
+            line('Codex · 日志 Token', count(local))
+            const q = codex.quota
+            for (const w of [q?.primary, q?.secondary]) {
+              if (!w) continue
+              const label =
+                { 300: '5 小时', 10080: '每周' }[w.window_minutes] || w.window_minutes + ' 分钟'
+              line(
+                'Codex · ' + label + '剩余',
+                w.resets_at * 1000 > Date.now() ? Math.max(0, 100 - w.used_percent) + '%' : '快照已过期',
+              )
+            }
+            if (!q?.primary && !q?.secondary) line('Codex 额度', '暂无快照')
+          }
+          if (pick !== 'Codex') {
+            if (web) {
+              line((pick === '全部' ? 'ChatGPT' : pick) + ' · 估算 Token', count(input + output))
+              line('网页输入 / 输出估算', count(input) + ' / ' + count(output))
+              line('发送 / 回复', count(sum(web, 'sent')) + ' / ' + count(sum(web, 'replies')))
+              if (pick === '全部') line('合计估算 · 含日志用量', count(local + input + output))
+            } else line(pick, '暂无同步记录')
+          }
+          status.textContent = [
+            state,
+            ...(snapshot?.devices || []).map(
+              (d) =>
+                d.name +
+                ' ' +
+                (Date.now() - d.at < 150000 ? '最近在线' : '上次同步') +
+                ' ' +
+                new Date(d.at).toLocaleString(),
+            ),
+            codex.quota?.time ? '额度快照 ' + new Date(codex.quota.time).toLocaleString() : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        }
+        source.onchange = draw
+        draw()
+      }
       function overview() {
         if (!data?.activity) return
         const today = data.days[6],
@@ -615,12 +697,24 @@
           return
         }
         $('interval').textContent = start + '  —  ' + end + '　·　本机记录'
+        if (data.sync) {
+          const days = {}
+          for (const a of data.activity)
+            days[a.date] = { total: (days[a.date]?.total || 0) + (a.total || 0) }
+          renderSync(
+            $('linked'),
+            data.sync,
+            { days, quota: data.limits.codex },
+            mode === '0' ? '' : start,
+            end,
+            '本机同步 · 网页消息按 ID 去重',
+          )
+        } else $('linked').hidden = true
         const rows = data.activity.filter((a) => a.date >= start && a.date <= end),
           sum = (k) => rows.reduce((s, a) => s + (a[k] || 0), 0)
         const merge = (k) => {
           const m = Object.create(null)
-          for (const a of rows)
-            for (const [key, v] of Object.entries(a[k])) m[key] = (m[key] || 0) + v
+          for (const a of rows) for (const [key, v] of Object.entries(a[k])) m[key] = (m[key] || 0) + v
           return m
         }
         const tools = merge('tools'),
@@ -724,10 +818,7 @@
           const el = add($('bars'), 'div', compact.format(n))
           el.title = data.days[i] + ' · ' + fmt(n) + ' Tokens'
           el.tabIndex = 0
-          el.onclick =
-            el.onfocus =
-            el.onmouseenter =
-              () => ($('tokenDetail').textContent = el.title)
+          el.onclick = el.onfocus = el.onmouseenter = () => ($('tokenDetail').textContent = el.title)
           add(el, 'i', '').style.height = (120 * n) / peak + 'px'
           add(el, 'span', data.days[i].slice(5))
         })
@@ -863,8 +954,7 @@
         drawTrend()
         let list = d.groups[$('range').selectedIndex]
         $('sum').textContent = fmt(list.reduce((s, r) => s + r.total, 0)) + ' Tokens'
-        const percent = (input, cached) =>
-          input > 0 ? ((100 * cached) / input).toFixed(2) + '%' : '—'
+        const percent = (input, cached) => (input > 0 ? ((100 * cached) / input).toFixed(2) + '%' : '—')
         const input = list.reduce((sum, r) => sum + r.input, 0),
           cached = list.reduce((sum, r) => sum + r.cached, 0)
         $('hit').textContent = percent(input, cached)
@@ -890,8 +980,7 @@
         let space = 0
         for (const r of occlusions) {
           if (!r || ![r.x, r.y, r.width, r.height].every(Number.isFinite)) continue
-          if (r.width <= 0 || r.height <= 0 || r.x >= window.innerWidth || r.x + r.width <= 0)
-            continue
+          if (r.width <= 0 || r.height <= 0 || r.x >= window.innerWidth || r.x + r.width <= 0) continue
           if (r.y < h && r.y + r.height > h / 2) space = Math.max(space, h - Math.max(0, r.y))
         }
         document.documentElement.style.setProperty('--composer-space', space + 'px')
@@ -1009,7 +1098,7 @@
       $('range').onchange = () => data && render(data)
       rpc('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'codex-insight', version: '2.3.2' },
+        appInfo: { name: 'codex-insight', version: '3.1.0' },
         appCapabilities: {},
       })
         .then((init) => {
