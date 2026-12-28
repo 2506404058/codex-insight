@@ -269,7 +269,7 @@
       width: 75px;
     }
     #limits small {
-      display: none;
+      display: block;
     }
     .ring {
       height: 116px;
@@ -413,7 +413,7 @@
           <option value="custom">自定义</option>
         </select>
         <button id="refresh">刷新</button>
-        <span id="version">v2.3.1</span>
+        <span id="version">v2.3.2</span>
         <button id="checkUpdate" title="检查并安装最新正式版" hidden>检查更新</button>
         <label id="autoLabel" hidden><input type="checkbox" id="autoUpdate" />自动更新</label>
       </div>
@@ -430,6 +430,7 @@
     <small id="interval"></small>
     <div id="stats"></div>
     <div id="limits"></div>
+    <small id="quotaNote" role="status"></small>
     <div class="grid">
       <section>
         <select id="metric" aria-label="活跃度指标">
@@ -840,10 +841,16 @@
               add(card, 'b', Number(left.toFixed(1)) + '%')
               Object.assign(add(card, 'meter', ''), { max: 100, value: left })
               add(card, 'div', time(reset) + ' 重置')
-            } else add(card, 'b', '待更新')
-            add(card, 'small', '快照 ' + time(v.time))
+            } else add(card, 'b', d.quotaStatus === 'loading' ? '同步中…' : '快照已过期')
+            add(card, 'small', (v.live ? '账户查询 ' : '日志快照 ') + time(v.time))
           }
         if (!$('limits').children.length) $('limits').textContent = '未找到额度快照'
+        $('quotaNote').textContent =
+          {
+            loading: '正在向 Codex 查询额度…',
+            failed: '账户查询失败。请确认 Codex CLI 已登录，再点刷新。',
+            expired: '当前周期尚无可用数据，稍后会自动重试。',
+          }[d.quotaStatus] || ''
         for (const id of ['model', 'tokenModel']) {
           const picker = $(id),
             chosen = picker.value
@@ -977,25 +984,32 @@
         updateAction('check')
       }
       $('autoUpdate').onchange = () => updateAction($('autoUpdate').checked ? 'enable' : 'disable')
-      async function refresh() {
+      let quotaPoll
+      async function refresh(force = false) {
         if (!active || document.hidden || loading) return
         loading = true
         try {
-          let result = await rpc('tools/call', { name: 'usage_report', arguments: {} })
+          let result = await rpc('tools/call', {
+            name: 'usage_report',
+            arguments: force === true ? { refreshQuota: true } : {},
+          })
           if (!result?.structuredContent) throw Error()
           render(result.structuredContent)
           showUpdate(result.structuredContent.update)
+          clearTimeout(quotaPoll)
+          if (result.structuredContent.quotaStatus === 'loading')
+            quotaPoll = setTimeout(() => refresh(), 1800)
         } catch {
           $('status').textContent = '刷新失败，请重新打开用量统计插件'
         } finally {
           loading = false
         }
       }
-      $('refresh').onclick = refresh
+      $('refresh').onclick = () => refresh(true)
       $('range').onchange = () => data && render(data)
       rpc('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'codex-insight', version: '2.3.1' },
+        appInfo: { name: 'codex-insight', version: '2.3.2' },
         appCapabilities: {},
       })
         .then((init) => {

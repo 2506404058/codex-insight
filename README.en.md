@@ -48,7 +48,7 @@ The launcher and marketplace ID stay fixed. Update the installation separately f
 
 - Scans JSONL logs in `sessions` and `archived_sessions` under `CODEX_HOME`, defaulting to `~/.codex`. The demo uses only synthetic records.
 - Cache hit rate is total cached input divided by total input. Missing days are gaps. The two seven-day series have independent model selectors. Overview dates use local time.
-- Rate limits are last-known snapshots. Expired windows need a fresh log entry. The dashboard cannot infer separate ChatGPT web model limits or exact billing.
+- The desktop plugin uses the signed-in Codex CLI to refresh expired or missing quota snapshots, or when you click 刷新. Automatic lookups are spaced at least 60 seconds apart and manual lookups at least 3 seconds apart. Browser and CLI reports still use log snapshots only. The dashboard cannot infer separate ChatGPT web model limits or exact billing.
 - Project names use the final directory segment. Skill reads are estimates. Concurrent activity can overlap. Forks, missing events, changed schemas and other devices can affect totals.
 - The code sends no telemetry. The plugin returns aggregate data to the desktop host. The browser server binds to loopback and is accessible to local processes. Reports include project and tool names. Review before sharing.
 

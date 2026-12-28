@@ -231,16 +231,118 @@ function aggregate(sessions, skipped = 0) {
     updated: new Date().toISOString(),
   }
 }
+// Only ask the signed-in CLI for the current windows. Never open auth.json.
+function accountWindows() {
+  return new Promise((resolve, reject) => {
+    const child = require('node:child_process').spawn('codex', ['app-server'], {
+      cwd: os.homedir(),
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'ignore'],
+    })
+    let done = false
+    const timer = setTimeout(() => finish(), 20000)
+    function finish(value) {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      child.stdin.end()
+      if (value) resolve(value)
+      else {
+        child.kill()
+        reject(Error('Quota unavailable'))
+      }
+    }
+    child.on('error', () => finish())
+    child.on('exit', () => finish())
+    child.stdin.on('error', () => finish())
+    const send = (method, id, params) =>
+      child.stdin.write(JSON.stringify({ method, id, params }) + '\n')
+    require('node:readline')
+      .createInterface({ input: child.stdout })
+      .on('line', (line) => {
+        if (done) return
+        let msg
+        try {
+          msg = JSON.parse(line)
+        } catch {
+          return
+        }
+        if (msg.id === 1) {
+          if (msg.error) return finish()
+          send('initialized')
+          send('account/rateLimits/read', 2)
+        } else if (msg.id === 2) {
+          const q = msg.result?.rateLimitsByLimitId?.codex ?? msg.result?.rateLimits
+          if (!q || (q.limitId && q.limitId !== 'codex')) return finish()
+          const convert = (w) =>
+            Number.isFinite(w?.usedPercent) &&
+            Number.isFinite(w?.resetsAt) &&
+            w.windowDurationMins > 0
+              ? {
+                  used_percent: Math.min(100, Math.max(0, w.usedPercent)),
+                  window_minutes: w.windowDurationMins,
+                  resets_at: w.resetsAt,
+                }
+              : null
+          const primary = convert(q.primary),
+            secondary = convert(q.secondary)
+          finish(primary || secondary ? { primary, secondary } : null)
+        }
+      })
+    send('initialize', 1, { clientInfo: { name: 'codex-insight', version: '2.3.2' } })
+  })
+}
+
+// Start one non-blocking lookup and let all visible panels share the result.
+function makeQuotaRefresh(read = accountWindows, now = Date.now) {
+  let cached,
+    pending,
+    failed = false,
+    last = -Infinity
+  return (d, manual = false) => {
+    const current = now(),
+      log = d.limits.codex
+    if (cached && (!log || Date.parse(cached.time) > Date.parse(log.time))) d.limits.codex = cached
+    if (failed && log && Date.parse(log.time) > last) failed = false
+    const q = d.limits.codex
+    const stale =
+      !q ||
+      (!q.primary && !q.secondary) ||
+      [q.primary, q.secondary].some((w) => w && !(w.resets_at * 1000 > current))
+    if (!pending && (manual || stale) && current - last >= (manual ? 3000 : 60000)) {
+      last = current
+      failed = false
+      pending = Promise.resolve()
+        .then(read)
+        .then((value) => {
+          cached = { ...value, time: new Date(now()).toISOString(), live: true }
+        })
+        .catch(() => {
+          failed = true
+        })
+        .finally(() => {
+          pending = null
+        })
+    }
+    d.quotaStatus = pending ? 'loading' : failed ? 'failed' : stale ? 'expired' : 'ok'
+    return d
+  }
+}
+const refreshQuota = makeQuotaRefresh()
 const uri = 'ui://usage/dashboard.html',
   mimeType = 'text/html;profile=mcp-app'
 const tool = {
   name: 'usage_report',
   title: 'Codex Insight',
-  description: '读取本机 Codex 额度快照和按模型汇总的 Token 使用量及缓存命中率',
-  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  description: '读取本机 Token 和缓存统计，额度快照失效或手动刷新时通过 Codex CLI 只读查询账户额度',
+  inputSchema: {
+    type: 'object',
+    properties: { refreshQuota: { type: 'boolean' } },
+    additionalProperties: false,
+  },
   annotations: {
     readOnlyHint: true,
-    openWorldHint: false,
+    openWorldHint: true,
     destructiveHint: false,
     idempotentHint: true,
   },
@@ -255,7 +357,7 @@ function handle({ method, params }) {
       return {
         protocolVersion: params.protocolVersion,
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'codex-insight', version: '2.3.1' },
+        serverInfo: { name: 'codex-insight', version: '2.3.2' },
       }
     case 'ping':
       return {}
@@ -298,13 +400,13 @@ function handle({ method, params }) {
       break
     case 'tools/call':
       if (params.name === 'usage_report') {
-        const d = report()
+        const d = refreshQuota(report(), params.arguments?.refreshQuota === true)
         return { structuredContent: d, content: [{ type: 'text', text: '统计数据已加载' }] }
       }
   }
   throw Error('Unsupported request')
 }
-module.exports = { report, handle, aggregate }
+module.exports = { report, handle, aggregate, makeQuotaRefresh, refreshQuota }
 if (require.main === module) {
   if (process.argv.includes('--report')) console.log(JSON.stringify(report()))
   else require('./launcher.cjs').start()

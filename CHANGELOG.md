@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.2
+
+- Refresh expired and missing quota snapshots using the signed-in Codex CLI, without waiting for a new chat.
+- Support manual account refresh and show the source and timestamp on each quota card.
+- Keep local statistics available offline and throttle repeated lookups. Browser and CLI reports stay offline.
+
 ## 2.3.1
 
 - Prefer the local GitHub CLI login for scheduled and manual checks. Use anonymous access when gh is absent or signed out.

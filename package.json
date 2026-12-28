@@ -1,6 +1,6 @@
 {
   "name": "codex-insight",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Local Codex usage dashboard for the desktop sidebar and browser",
   "private": true,
   "license": "MIT",

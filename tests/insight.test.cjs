@@ -151,3 +151,72 @@ test('local dashboard serves same-origin requests only', async (t) => {
   )
   assert.equal((await (await fetch(url + '/data', { headers })).json()).demo, true)
 })
+
+test('expired quotas trigger one lookup and newer sessions supersede it', async () => {
+  let now = 200000,
+    calls = 0
+  const refresh = require('../plugins/codex-insight/server.cjs').makeQuotaRefresh(
+    async () => {
+      calls++
+      return { primary: { used_percent: 7, window_minutes: 300, resets_at: 500 } }
+    },
+    () => now,
+  )
+  const old = () => ({
+    limits: {
+      codex: {
+        time: new Date(100000).toISOString(),
+        primary: { used_percent: 100, resets_at: 199 },
+      },
+    },
+  })
+  assert.equal(refresh(old()).quotaStatus, 'loading')
+  refresh(old())
+  await new Promise(setImmediate)
+  assert.equal(calls, 1)
+  const live = refresh(old())
+  assert.equal(live.limits.codex.primary.used_percent, 7)
+  assert.equal(live.quotaStatus, 'ok')
+  now += 10000
+  const newer = {
+    limits: {
+      codex: { time: new Date(now).toISOString(), primary: { used_percent: 9, resets_at: 500 } },
+    },
+  }
+  assert.equal(refresh(newer).limits.codex.primary.used_percent, 9)
+  assert.equal(refresh(newer, true).quotaStatus, 'loading')
+  await new Promise(setImmediate)
+  assert.equal(calls, 2)
+})
+test('offline after reset preserves the snapshot and throttles retries', async () => {
+  let count = 0
+  const refresh = require('../plugins/codex-insight/server.cjs').makeQuotaRefresh(async () => {
+    count++
+    throw Error('unavailable')
+  })
+  const d = { limits: { codex: { secondary: { used_percent: 99, resets_at: 1 } } } }
+  refresh(d)
+  await new Promise(setImmediate)
+  assert.equal(refresh(d).quotaStatus, 'failed')
+  assert.equal(count, 1)
+  assert.equal(d.limits.codex.secondary.used_percent, 99)
+})
+
+test('missing windows refresh automatically and new logs clear a failed lookup', async () => {
+  const now = 200000
+  const refresh = require('../plugins/codex-insight/server.cjs').makeQuotaRefresh(
+    async () => {
+      throw Error('offline')
+    },
+    () => now,
+  )
+  const missing = { limits: { codex: { primary: null, secondary: null } } }
+  assert.equal(refresh(missing).quotaStatus, 'loading')
+  await new Promise(setImmediate)
+  assert.equal(refresh(missing).quotaStatus, 'failed')
+  const fresh = {
+    time: new Date(now + 1).toISOString(),
+    primary: { used_percent: 0, resets_at: 400 },
+  }
+  assert.equal(refresh({ limits: { codex: fresh } }).quotaStatus, 'ok')
+})
