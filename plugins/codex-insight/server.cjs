@@ -145,7 +145,25 @@ function report(root = defaultHome) {
     }
   }
   for (const f of cache.keys()) if (!present.has(f)) cache.delete(f)
-  return aggregate(sessions, skipped)
+  const config = readAccounts(root)
+  if (!config.entries.length) return aggregate(sessions, skipped)
+  const groups = new Map([['unknown', new Map()]])
+  for (const a of config.entries) groups.set(a.id, new Map())
+  for (const [id, s] of sessions) {
+    const owner = config.bindings[id]
+    ;(groups.get(owner) || groups.get('unknown')).set(id, s)
+  }
+  const partitions = {}
+  for (const [owner, group] of groups) {
+    const d = aggregate(group, skipped)
+    d.limits = {}
+    const entry = config.entries.find((a) => a.id === owner)
+    if (entry && publicAccount(entry).status === '有效')
+      d.limits.codex = { ...entry.windows, time: new Date(entry.time).toISOString(), live: true }
+    partitions[owner] = d
+  }
+  const accounts = config.entries.map((a) => publicAccount(a))
+  return { ...partitions.unknown, accounts, partitions }
 }
 // Pure aggregation is shared with the demo. The demo never scans the filesystem.
 function aggregate(sessions, skipped = 0) {
@@ -230,14 +248,17 @@ function aggregate(sessions, skipped = 0) {
   }
 }
 // Only ask the signed-in CLI for the current windows. Never open auth.json.
-function accountWindows() {
+function accountWindows(home = defaultHome, verify, spawn = require('node:child_process').spawn) {
   return new Promise((resolve, reject) => {
-    const child = require('node:child_process').spawn('codex', ['app-server'], {
+    const child = spawn('codex', ['app-server'], {
       cwd: os.homedir(),
+      env: { ...process.env, CODEX_HOME: home },
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'ignore'],
     })
-    let done = false
+    let done = false,
+      identity,
+      windows
     const timer = setTimeout(() => finish(), 20000)
     function finish(value) {
       if (done) return
@@ -267,10 +288,34 @@ function accountWindows() {
         if (msg.id === 1) {
           if (msg.error) return finish()
           send('initialized')
+          if (verify) send('account/read', 3, { refreshToken: false })
+          else send('account/rateLimits/read', 2)
+        } else if (msg.method === 'account/updated' && identity) {
+          return finish({ status: '无法核实' })
+        } else if (msg.id === 3 || msg.id === 4) {
+          const a = msg.result?.account
+          if (!a)
+            return finish({ status: !msg.error && msg.result?.account === null ? '未登录' : '无法核实' })
+          if (a.type !== 'chatgpt' || typeof a.email !== 'string' || !a.email.trim())
+            return finish({ status: '无法核实' })
+          if (!verify || (msg.id === 4 && !identity)) return finish()
+          const pin = verify(a.email)
+          if (msg.id === 4)
+            return finish(
+              pin === identity.pin && a.planType === identity.plan
+                ? { ...identity, windows, status: '有效' }
+                : { status: '无法核实' },
+            )
+          identity = { pin, plan: a.planType }
           send('account/rateLimits/read', 2)
         } else if (msg.id === 2) {
           const q = msg.result?.rateLimitsByLimitId?.codex ?? msg.result?.rateLimits
-          if (!q || (q.limitId && q.limitId !== 'codex')) return finish()
+          if (
+            !q ||
+            (q.limitId && q.limitId !== 'codex') ||
+            (verify && q.planType && identity?.plan && q.planType !== identity.plan)
+          )
+            return finish()
           const convert = (w) =>
             Number.isFinite(w?.usedPercent) && Number.isFinite(w?.resetsAt) && w.windowDurationMins > 0
               ? {
@@ -281,10 +326,12 @@ function accountWindows() {
               : null
           const primary = convert(q.primary),
             secondary = convert(q.secondary)
-          finish(primary || secondary ? { primary, secondary } : null)
+          windows = primary || secondary ? { primary, secondary } : null
+          if (verify && windows) send('account/read', 4, { refreshToken: false })
+          else finish(windows)
         }
       })
-    send('initialize', 1, { clientInfo: { name: 'codex-insight', version: '3.1.0' } })
+    send('initialize', 1, { clientInfo: { name: 'codex-insight', version: '3.2.0' } })
   })
 }
 
@@ -328,17 +375,103 @@ const refreshQuota = makeQuotaRefresh()
 const syncRoot = path.join(defaultHome, 'codex-insight-sync')
 const syncPort = 47391
 const crypto = require('node:crypto')
+const accountId = (x) => typeof x === 'string' && /^[a-f0-9]{16}$/.test(x)
+function readAccounts(root) {
+  const f = path.join(root, 'insight-accounts.json')
+  if (!fs.existsSync(f)) return { entries: [], bindings: {} }
+  const config = JSON.parse(fs.readFileSync(f, 'utf8'))
+  if (
+    !config.entries.every((a) => accountId(a.id)) ||
+    new Set(config.entries.map((a) => a.id)).size !== config.entries.length
+  )
+    throw Error('Invalid account configuration')
+  return config
+}
+function publicAccount(a, now = Date.now()) {
+  const { id, plan, checked, time, status, windows } = a
+  const periods = [300, 10080].map((minutes) => {
+    const w = [windows?.primary, windows?.secondary].find((w) => w?.window_minutes === minutes)
+    if (!w) return { minutes, status: '未知' }
+    const expired = w.resets_at * 1000 <= now
+    return {
+      minutes,
+      reset: w.resets_at,
+      status: expired ? '已过期' : '快照',
+      left: expired ? null : 100 - w.used_percent,
+    }
+  })
+  const current =
+    status === '有效'
+      ? periods.some((p) => p.status === '快照')
+        ? now - time > 300000
+          ? '无法核实'
+          : '有效'
+        : periods.some((p) => p.status === '已过期')
+          ? '已过期'
+          : '未知'
+      : status || '未知'
+  return { id, plan, checked, time, status: current, periods }
+}
+function acceptSnapshot(old, result, now = Date.now()) {
+  const next = { ...old, checked: now, status: result.status }
+  if (result.status !== '有效' || !result.pin || !result.windows || old.pin !== result.pin)
+    return { ...next, status: result.status === '未登录' ? '未登录' : '无法核实' }
+  return { ...next, time: now, windows: result.windows, plan: result.plan }
+}
+let checkingAccounts
+async function checkAccounts(root, only, read = accountWindows) {
+  const target = path.join(root, 'insight-accounts.json')
+  const before = fs.readFileSync(target, 'utf8')
+  const config = JSON.parse(before)
+  for (const a of config.entries) {
+    if (only && a.id !== only) continue
+    let result = { status: '无法核实' }
+    if (!a.home || !a.pin) continue
+    if (fs.existsSync(a.home)) {
+      try {
+        result = await read(a.home, (email) =>
+          crypto.createHmac('sha256', config.salt).update(email).digest('hex'),
+        )
+      } catch {}
+    }
+    Object.assign(a, acceptSnapshot(a, result))
+  }
+  saveAccounts(root, config, before)
+}
+function saveAccounts(root, config, before) {
+  const target = path.join(root, 'insight-accounts.json')
+  const lock = target + '.lock'
+  const fd = fs.openSync(lock, 'wx', 0o600)
+  try {
+    if ((fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null) !== before)
+      throw Error('账号设置已变化，请重试')
+    const tmp = target + '.' + crypto.randomUUID()
+    fs.writeFileSync(tmp, JSON.stringify(config), { mode: 0o600, flag: 'wx' })
+    fs.renameSync(tmp, target)
+  } finally {
+    fs.closeSync(fd)
+    fs.unlinkSync(lock)
+  }
+}
 function compactCodex(d) {
   const days = {}
   for (const a of d.activity) {
     const r = (days[a.date] ??= { input: 0, output: 0, total: 0, cached: 0 })
     for (const k of Object.keys(r)) r[k] += a[k] || 0
   }
-  return { days, quota: d.limits.codex, updated: d.updated }
+  return {
+    days,
+    quota: d.limits.codex,
+    updated: d.updated,
+    accounts: d.accounts,
+    partitions:
+      d.partitions &&
+      Object.fromEntries(Object.entries(d.partitions).map(([id, r]) => [id, compactCodex(r)])),
+  }
 }
 function validateRows(rows) {
   if (!Array.isArray(rows) || rows.length > 100000) throw Error('Invalid snapshot')
-  return rows.map(({ id, day, role, tokens, dated, source }) => {
+  return rows.map(({ id, day, role, tokens, dated, source, owner }) => {
     if (
       !/^[\w-]{1,128}$/.test(id) ||
       typeof id !== 'string' ||
@@ -350,7 +483,9 @@ function validateRows(rows) {
       tokens > 100000000
     )
       throw Error('Invalid message')
+    if (owner != null && !accountId(owner)) throw Error('Invalid owner')
     return {
+      owner,
       id,
       day,
       role,
@@ -361,6 +496,27 @@ function validateRows(rows) {
   })
 }
 function summarizeWeb(profiles) {
+  const owners = new Map([['unknown', []]])
+  for (const p of profiles) {
+    const groups = new Map()
+    for (const r of JSON.parse(p.body)) {
+      const id = r.owner || 'unknown-' + p.browser + '-' + p.id
+      if (!groups.has(id)) groups.set(id, [])
+      groups.get(id).push(r)
+    }
+    for (const [id, rows] of groups) {
+      if (!owners.has(id)) owners.set(id, [])
+      owners.get(id).push({ ...p, body: JSON.stringify(rows) })
+    }
+  }
+  const byAccount = Object.fromEntries([...owners].map(([id, ps]) => [id, webGroup(ps).web]))
+  return {
+    devices: profiles.map((p) => ({ name: p.browser, at: p.seen })),
+    web: byAccount.unknown,
+    byAccount,
+  }
+}
+function webGroup(profiles) {
   const devices = [],
     merged = new Map()
   const group = (name) => {
@@ -372,11 +528,12 @@ function summarizeWeb(profiles) {
     devices.push({ name: p.browser, at: p.seen })
     for (const row of JSON.parse(p.body)) {
       for (const list of [group('ChatGPT'), group(p.browser)]) {
-        const old = list.get(row.id)
+        const scoped = row.owner ? row.id : p.id + ':' + row.id
+        const old = list.get(scoped)
         const priority = (r) => Number(r.dated) + 2 * Number(r.source === 'import')
-        if (!old || priority(row) > priority(old)) list.set(row.id, row)
+        if (!old || priority(row) > priority(old)) list.set(scoped, row)
         else if (priority(row) === priority(old))
-          list.set(row.id, {
+          list.set(scoped, {
             ...old,
             day: old.day < row.day ? old.day : row.day,
             tokens: Math.max(old.tokens, row.tokens),
@@ -398,11 +555,34 @@ function summarizeWeb(profiles) {
 }
 function openStore(root) {
   const { DatabaseSync } = require('node:sqlite')
-  const db = new DatabaseSync(path.join(root, 'usage.sqlite'))
+  const db = new DatabaseSync(path.join(root, 'accounts-v2.sqlite'))
   db.exec(
     'PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY,browser TEXT,seen INTEGER,revision TEXT,body TEXT); CREATE TABLE IF NOT EXISTS desktop(id INTEGER PRIMARY KEY,body TEXT)',
   )
-  const read = () => summarizeWeb(db.prepare('SELECT browser,seen,body FROM profiles ORDER BY id').all())
+  // Copy legacy snapshots once. A fresh v2 revision forces the first browser upload.
+  const legacyPath = path.join(root, 'usage.sqlite')
+  if (fs.existsSync(legacyPath) && !db.prepare('PRAGMA user_version').get().user_version) {
+    let old
+    try {
+      old = new DatabaseSync(legacyPath, { readOnly: true })
+      db.exec('BEGIN IMMEDIATE')
+      const copy = db.prepare('INSERT OR IGNORE INTO profiles VALUES(?,?,?,?,?)')
+      for (const p of old.prepare('SELECT id,browser,seen,body FROM profiles').all()) {
+        const rows = validateRows(JSON.parse(p.body).map((r) => ({ ...r, owner: undefined })))
+        copy.run(p.id, p.browser, p.seen, 'legacy', JSON.stringify(rows))
+      }
+      db.exec('PRAGMA user_version=1; COMMIT')
+    } catch {
+      try {
+        db.exec('ROLLBACK')
+      } catch {}
+      // Leave the original database untouched. Connected profiles can resubmit their own records.
+    } finally {
+      old?.close()
+    }
+  }
+  const read = () =>
+    summarizeWeb(db.prepare('SELECT id,browser,seen,body FROM profiles ORDER BY id').all())
   const save = (d) =>
     db.prepare('INSERT OR REPLACE INTO desktop VALUES(1,?)').run(JSON.stringify(compactCodex(d)))
   function exchange({ id, browser, revision, rows }, getReport) {
@@ -429,6 +609,7 @@ function openStore(root) {
     if (!codex || Date.now() - Date.parse(codex.updated) > 60000) {
       const d = getReport()
       if (
+        !d.accounts &&
         codex?.quota &&
         (!d.limits.codex || Date.parse(codex.quota.time) > Date.parse(d.limits.codex.time))
       )
@@ -450,7 +631,7 @@ function makeBridge(root, getReport = report) {
     try {
       if (
         req.method !== 'POST' ||
-        req.url !== '/v1/sync' ||
+        req.url !== '/v2/sync' ||
         req.headers.host !== '127.0.0.1:' + server.address().port ||
         !/^chrome-extension:\/\/[a-p]{32}$/.test(req.headers.origin || '') ||
         req.headers['content-type'] !== 'application/octet-stream'
@@ -543,7 +724,7 @@ function handle({ method, params }) {
       return {
         protocolVersion: params.protocolVersion,
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'codex-insight', version: '3.1.0' },
+        serverInfo: { name: 'codex-insight', version: '3.2.0' },
       }
     case 'ping':
       return {}
@@ -586,7 +767,15 @@ function handle({ method, params }) {
       break
     case 'tools/call':
       if (params.name === 'usage_report') {
-        const d = refreshQuota(report(), params.arguments?.refreshQuota === true)
+        const d = report()
+        if (!d.accounts) refreshQuota(d, params.arguments?.refreshQuota === true)
+        else {
+          if (params.arguments?.refreshQuota === true && !checkingAccounts)
+            checkingAccounts = checkAccounts(defaultHome)
+              .catch(() => {})
+              .finally(() => (checkingAccounts = null))
+          if (checkingAccounts) d.quotaStatus = 'loading'
+        }
         connectDesktop()
         if (desktopStore)
           try {
@@ -609,6 +798,12 @@ module.exports = {
   makeBridge,
   openStore,
   compactCodex,
+  checkAccounts,
+  saveAccounts,
+  accountWindows,
+  readAccounts,
+  publicAccount,
+  acceptSnapshot,
 }
 if (require.main === module) {
   if (process.argv.includes('--report')) console.log(JSON.stringify(report()))

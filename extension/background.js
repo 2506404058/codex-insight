@@ -7,6 +7,20 @@ chrome.action.onClicked.addListener(() =>
 let queue = Promise.resolve()
 async function handle(msg, sender) {
   const admin = sender.url === chrome.runtime.getURL('manage.html')
+  if (admin && msg.type === 'assign') {
+    const key = 'owner:' + msg.chat
+    const data = await db.get(null)
+    if (!Object.keys(data).some((k) => k.startsWith('msg:') && data[k].chat === msg.chat))
+      throw Error('chat')
+    if (msg.owner === null) await db.remove(key)
+    else {
+      if (!/^[a-f0-9]{16}$/.test(msg.owner) || (data[key] && data[key] !== msg.owner))
+        throw Error('owner')
+      await db.set({ [key]: msg.owner })
+    }
+    await db.set({ revision: crypto.randomUUID(), snapshot: null, syncState: '归属已变化，等待同步' })
+    return
+  }
   if (admin && msg.type === 'toggleSync') {
     await db.set({ syncOff: msg.off })
     if (!msg.off) void Sync.run()
@@ -33,7 +47,7 @@ async function handle(msg, sender) {
   const importing = admin && msg.type === 'import'
   if (!importing && (await db.get('paused')).paused) return
   if (msg.type === 'active') {
-    const key = 'active:' + Insight.day(new Date())
+    const key = (msg.chat ? 'duration:' + msg.chat + ':' : 'active:') + Insight.day(new Date())
     const old = await db.get([key, 'lastActive'])
     const now = Date.now()
     if (now - (old.lastActive || 0) >= 9500)
@@ -41,7 +55,13 @@ async function handle(msg, sender) {
     return
   }
   if (msg.type !== 'rows' && !importing) return
-  const keys = msg.rows.map((r) => 'msg:' + r.id)
+  const legacy = await db.get(msg.rows.map((r) => 'msg:' + r.id))
+  const owners = new Map()
+  const keys = msg.rows.map((r) => {
+    const k = 'msg:' + r.id
+    if (!owners.has(k)) owners.set(k, legacy[k]?.chat || r.chat)
+    return owners.get(k) === r.chat ? k : k + ':' + r.chat
+  })
   const before = await db.get(keys),
     patch = {}
   msg.rows.forEach((row, i) => {

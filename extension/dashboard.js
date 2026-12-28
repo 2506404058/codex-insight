@@ -73,7 +73,94 @@ function renderSync(container, snapshot, codex, start, end, state) {
   source.onchange = draw
   draw()
 }
+function chooseAccount(keys, accounts = []) {
+  const picker = $('accountFilter'),
+    old = picker.value
+  const ids = [...new Set(['unknown', ...keys, ...accounts.map((a) => a.id)])]
+  picker.replaceChildren(
+    ...ids.map(
+      (id) =>
+        new Option(
+          id === 'unknown'
+            ? '未归属 · 本地'
+            : id.startsWith('unknown-')
+              ? '未归属 · ' + id.slice(8, 21)
+              : '账号 ' + id,
+          id,
+        ),
+    ),
+  )
+  picker.value = ids.includes(old) ? old : 'unknown'
+  const panel = $('accountQuota')
+  panel.replaceChildren()
+  panel.hidden = !accounts.length
+  for (const a of accounts) {
+    const row = document.createElement('p')
+    const fmt = (t) => (t ? new Date(t).toLocaleString() : '未知')
+    const parts = a.periods.map((p) => {
+      const past = p.reset * 1000 <= Date.now()
+      return (
+        (p.minutes === 300 ? '5 小时' : '每周') +
+        ' ' +
+        (past ? '已过期' : p.left == null ? '未知' : p.left + '% 剩余') +
+        (p.reset ? ' · 恢复 ' + fmt(p.reset * 1000) : '')
+      )
+    })
+    const status =
+      a.status === '有效'
+        ? a.periods.every((p) => !p.reset || p.reset * 1000 <= Date.now())
+          ? '已过期'
+          : Date.now() - a.time > 300000
+            ? '无法核实'
+            : a.status
+        : a.status
+    row.textContent = [
+      '账号 ' + a.id,
+      a.plan || '套餐未知',
+      status,
+      ...parts,
+      'Codex CLI 快照 ' + fmt(a.time),
+      '核对 ' + fmt(a.checked),
+    ].join(' ｜ ')
+    panel.append(row)
+  }
+  if (accounts.length)
+    panel.append(
+      '手动更新：npm run accounts -- refresh 。未登录时，请在对应独立配置中自行完成 codex login。',
+    )
+  return picker.value
+}
+$('accountFilter').onchange = () => refresh()
 function render(data) {
+  if (!data.snapshot?.byAccount) delete data.snapshot
+  const snapshot = data.snapshot
+  const owner = chooseAccount(
+    [
+      ...Object.keys(snapshot?.byAccount || {}),
+      ...Object.keys(data)
+        .filter((k) => k.startsWith('owner:'))
+        .map((k) => data[k]),
+    ],
+    snapshot?.codex?.accounts,
+  )
+  const localOwner = owner.endsWith('-' + data.profile) ? 'unknown' : owner
+  for (const [k, r] of Object.entries(data)) {
+    if (k.startsWith('msg:') && (data['owner:' + r.chat] || 'unknown') !== localOwner) delete data[k]
+    if (k.startsWith('active:') && localOwner !== 'unknown') delete data[k]
+    if (k.startsWith('duration:')) {
+      const [, chat, date] = k.split(':')
+      if ((data['owner:' + chat] || 'unknown') === localOwner)
+        data['active:' + date] = (data['active:' + date] || 0) + r
+    }
+  }
+  if (snapshot) {
+    const codex = snapshot.codex
+    data.snapshot = {
+      ...snapshot,
+      web: snapshot.byAccount?.[owner] || {},
+      codex: codex.partitions?.[owner] || (owner === 'unknown' ? codex : { days: {} }),
+    }
+  }
   const { shift, day, summarize } = Insight,
     today = new Date(),
     days = summarize(data)

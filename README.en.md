@@ -4,9 +4,13 @@
 
 Compare token use and cache hits across models, check the latest recorded quota windows, and see which local projects account for your usage. The dashboard currently uses Simplified Chinese. This is an independent community project.
 
+## Account filters and quotas in 3.2.0
+
+Upgrade the desktop and browser extensions together. Keep the pairing file and reload both. Run `npm run accounts -- new` for a manual label or `npm run accounts -- add "absolute path to a dedicated signed-in Codex home"` for quota checks. Bind individual sessions explicitly. Unassigned records stay separate. Only matching labels deduplicate across browsers. Paired clients can view all summaries. Use manual labels for ambiguous identities, including multiple workspaces sharing an email address. Tests use simulated accounts, not live authorization. [Setup and rollback in Chinese](docs/accounts.md)
+
 ## Local sync across Codex, Chrome and Edge
 
-Version 3.1.0 adds an optional **跨端用量** panel. It shows logged Codex tokens, estimated ChatGPT text tokens, the last known Codex quota and per-browser activity. Combined web counts deduplicate message IDs. Combined token totals are estimates.
+Version 3.1.0 adds an optional **跨端用量** panel. It shows logged Codex tokens, estimated ChatGPT text tokens, the last known Codex quota and per-browser activity. Combined web counts deduplicate message IDs within explicit bindings. Combined token totals are estimates.
 
 Use Node.js 22.13+ (24 recommended). Install the desktop plugin and extension from this branch, run `npm run pair` in the repository root, restart Codex and reload the unpacked extensions. If the extension lives elsewhere, use `npm run pair -- "path to extension"` for each distinct directory. Keep the same install path to preserve existing browser records. Never share a paired folder or its `pair.json`.
 

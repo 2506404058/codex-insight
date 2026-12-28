@@ -406,7 +406,7 @@
           <option value="custom">自定义</option>
         </select>
         <button id="refresh">刷新</button>
-        <span id="version">v3.1.0</span>
+        <span id="version">v3.2.0</span>
         <button id="checkUpdate" title="检查并安装最新正式版" hidden>检查更新</button>
         <label id="autoLabel" hidden><input type="checkbox" id="autoUpdate" />自动更新</label>
       </div>
@@ -443,6 +443,11 @@
       <div data-values></div>
       <small></small>
     </section>
+    <label
+      >账号
+      <select id="accountFilter" aria-label="账号筛选"></select
+    ></label>
+    <section id="accountQuota" hidden></section>
     <div id="stats"></div>
     <div id="limits"></div>
     <small id="quotaNote" role="status"></small>
@@ -903,7 +908,86 @@
         }
       }
       $('model').onchange = drawTrend
+      function chooseAccount(keys, accounts = []) {
+        const picker = $('accountFilter'),
+          old = picker.value
+        const ids = [...new Set(['unknown', ...keys, ...accounts.map((a) => a.id)])]
+        picker.replaceChildren(
+          ...ids.map(
+            (id) =>
+              new Option(
+                id === 'unknown'
+                  ? '未归属 · 本地'
+                  : id.startsWith('unknown-')
+                    ? '未归属 · ' + id.slice(8, 21)
+                    : '账号 ' + id,
+                id,
+              ),
+          ),
+        )
+        picker.value = ids.includes(old) ? old : 'unknown'
+        const panel = $('accountQuota')
+        panel.replaceChildren()
+        panel.hidden = !accounts.length
+        for (const a of accounts) {
+          const row = document.createElement('p')
+          const fmt = (t) => (t ? new Date(t).toLocaleString() : '未知')
+          const parts = a.periods.map((p) => {
+            const past = p.reset * 1000 <= Date.now()
+            return (
+              (p.minutes === 300 ? '5 小时' : '每周') +
+              ' ' +
+              (past ? '已过期' : p.left == null ? '未知' : p.left + '% 剩余') +
+              (p.reset ? ' · 恢复 ' + fmt(p.reset * 1000) : '')
+            )
+          })
+          const status =
+            a.status === '有效'
+              ? a.periods.every((p) => !p.reset || p.reset * 1000 <= Date.now())
+                ? '已过期'
+                : Date.now() - a.time > 300000
+                  ? '无法核实'
+                  : a.status
+              : a.status
+          row.textContent = [
+            '账号 ' + a.id,
+            a.plan || '套餐未知',
+            status,
+            ...parts,
+            'Codex CLI 快照 ' + fmt(a.time),
+            '核对 ' + fmt(a.checked),
+          ].join(' ｜ ')
+          panel.append(row)
+        }
+        if (accounts.length)
+          panel.append(
+            '手动更新：npm run accounts -- refresh 。未登录时，请在对应独立配置中自行完成 codex login。',
+          )
+        return picker.value
+      }
+      let complete
+      $('accountFilter').onchange = () => complete && render(complete)
       function render(d) {
+        complete = d
+        const sync = d.sync
+        const owner = chooseAccount(Object.keys(sync?.byAccount || {}), d.accounts)
+        if (owner !== 'unknown' || d.partitions) {
+          const empty = {
+            ...d,
+            groups: [[], [], [], []],
+            cacheSummary: [],
+            cacheTrend: [],
+            activity: [],
+            limits: {},
+            sessions: 0,
+            trend: Array(7).fill(0),
+          }
+          d = {
+            ...(d.partitions?.[owner] || empty),
+            quotaStatus: d.quotaStatus,
+            sync: sync && { ...sync, web: sync.byAccount?.[owner] || {} },
+          }
+        }
         if (!d?.groups) return
         data = d
         overview()
@@ -1095,10 +1179,10 @@
         }
       }
       $('refresh').onclick = () => refresh(true)
-      $('range').onchange = () => data && render(data)
+      $('range').onchange = () => complete && render(complete)
       rpc('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'codex-insight', version: '3.1.0' },
+        appInfo: { name: 'codex-insight', version: '3.2.0' },
         appCapabilities: {},
       })
         .then((init) => {

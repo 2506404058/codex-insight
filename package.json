@@ -1,6 +1,6 @@
 {
   "name": "codex-insight",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Local Codex usage dashboard for the desktop sidebar and browser",
   "private": true,
   "license": "MIT",
@@ -9,7 +9,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test tests/insight.test.cjs tests/updates.test.cjs tests/extension.test.cjs tests/sync.test.cjs",
+    "accounts": "node scripts/accounts.cjs",
+    "test": "node --test tests/insight.test.cjs tests/updates.test.cjs tests/extension.test.cjs tests/sync.test.cjs tests/accounts.test.cjs",
     "sync": "node plugins/codex-insight/server.cjs --sync",
     "pair": "node scripts/pair.cjs",
     "start": "node scripts/serve.cjs",

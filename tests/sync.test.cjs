@@ -13,6 +13,7 @@ function setup(t) {
 const sample = {
   day: '2026-12-01',
   id: 'm',
+  owner: '1111111111111111',
   role: 'assistant',
   tokens: 10,
   source: 'live',
@@ -41,16 +42,20 @@ test('merges two browsers, corrects dates, persists revisions and clears only on
   assert.deepEqual(store.exchange({ ...chrome, rows: undefined }, report), { resend: true })
   store.exchange(chrome, report)
   const both = store.exchange(edge, report)
-  assert.equal(both.web.ChatGPT['2026-11-15'].output, 7)
-  assert.equal(both.web.ChatGPT[sample.day], undefined)
-  assert.equal(both.web.Chrome[sample.day].output, 10)
+  assert.equal(both.byAccount['1111111111111111'].ChatGPT['2026-11-15'].output, 7)
+  assert.equal(both.byAccount['1111111111111111'].ChatGPT[sample.day], undefined)
+  assert.equal(both.byAccount['1111111111111111'].Chrome[sample.day].output, 10)
   assert.ok(!JSON.stringify(both).includes('never-export'))
   store.close()
   store = openStore(root)
   assert.deepEqual(store.exchange({ ...chrome, rows: undefined }, report).web, both.web)
   assert.throws(() => store.exchange({ ...edge, rows: [{ ...sample, tokens: -1 }] }, report))
   assert.deepEqual(store.read().web, both.web)
-  assert.equal(store.exchange({ ...edge, rows: [] }, report).web.ChatGPT[sample.day].output, 10)
+  assert.equal(
+    store.exchange({ ...edge, rows: [] }, report).byAccount['1111111111111111'].ChatGPT[sample.day]
+      .output,
+    10,
+  )
 })
 test('loopback rejects invalid origins, credentials and replays', async (t) => {
   const root = setup(t)
@@ -65,7 +70,7 @@ test('loopback rejects invalid origins, credentials and replays', async (t) => {
         }),
       ),
   )
-  const url = 'http://127.0.0.1:' + server.address().port + '/v1/sync'
+  const url = 'http://127.0.0.1:' + server.address().port + '/v2/sync'
   const send = (body, origin = 'chrome-extension://' + 'a'.repeat(32)) =>
     fetch(url, { method: 'POST', body, headers: { origin, 'Content-Type': 'application/octet-stream' } })
   const key = fs.readFileSync(path.join(root, 'pair.key'))

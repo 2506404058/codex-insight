@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0
+
+- Add explicit per-session account binding and separate account and client selectors.
+- Verify dedicated Codex profiles around quota reads, retain previous snapshots and show unknown or expired windows.
+- Import the old SQLite snapshots into a separate v2 database. Upgrade both clients together.
+
 ## 3.1.0
 
 - Add the Chrome and Edge dashboard, local history import and optional pairing with the desktop runtime.

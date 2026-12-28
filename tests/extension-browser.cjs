@@ -85,9 +85,9 @@ async function run() {
         ]),
       ),
     }
-    await admin.locator('input').setInputFiles(file)
+    await admin.locator('#files').setInputFiles(file)
     await admin.getByText(/完成，新增或校正 1/).waitFor({ timeout: 4500 })
-    await admin.locator('input').setInputFiles(file)
+    await admin.locator('#files').setInputFiles(file)
     await admin.getByText(/完成，新增或校正 0/).waitFor({ timeout: 4500 })
     assert.equal((await data())['msg:a'].source, 'import')
     await admin.locator('#pause').click()

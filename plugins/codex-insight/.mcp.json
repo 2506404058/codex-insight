@@ -4,7 +4,7 @@
       "command": "node",
       "args": [
         "-e",
-        "const p=require('node:path'),root=process.argv[1],home=process.env.CODEX_HOME||p.join(require('node:os').homedir(),'.codex');require(p.join(p.isAbsolute(root)?root:p.join(home,'plugins','cache','codex-insight','codex-insight','3.1.0'),'launcher.cjs')).start()",
+        "const p=require('node:path'),root=process.argv[1],home=process.env.CODEX_HOME||p.join(require('node:os').homedir(),'.codex');require(p.join(p.isAbsolute(root)?root:p.join(home,'plugins','cache','codex-insight','codex-insight','3.2.0'),'launcher.cjs')).start()",
         "${PLUGIN_ROOT}"
       ],
       "env_vars": [

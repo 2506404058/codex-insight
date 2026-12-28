@@ -19,6 +19,16 @@
       </p>
     </section>
     <section>
+      <h2>按会话绑定账号</h2>
+      <p>
+        仅绑定你确认归属的会话。新会话默认为未归属。用桌面端匿名编号跨端匹配，同一编号只用于同一账号。
+      </p>
+      <select id="chat" aria-label="会话 ID" style="max-width: 100%"></select>
+      <input id="owner" placeholder="16 位小写十六进制编号" maxlength="16" />
+      <button id="bind">绑定</button> <button id="unbind">解除绑定</button>
+      <p id="bound"></p>
+    </section>
+    <section>
       <h2>本机记录</h2>
       <p>
         同一浏览器配置中的账号共用统计。仅保存消息和会话

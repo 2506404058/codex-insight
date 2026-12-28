@@ -117,7 +117,7 @@
     if (!document.hidden) {
       scan()
       if (!paused && chatId() && document.hasFocus() && Date.now() - last < 60000 && !dialog.open)
-        chrome.runtime.sendMessage({ type: 'active' }).catch(() => {})
+        chrome.runtime.sendMessage({ type: 'active', chat: chatId() }).catch(() => {})
     }
   }, 10000)
 })()

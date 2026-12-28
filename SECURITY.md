@@ -19,3 +19,7 @@ Starting in 2.3.2, the desktop dashboard can launch the Codex CLI on PATH and re
 The launcher invokes the local GitHub CLI for public release metadata from this fixed repository only. Missing CLI authentication falls back to anonymous access. Authenticated HTTP 403/429 responses do not trigger a guest retry. The launcher does not export tokens or persist CLI diagnostics. Public downloads use a separate unauthenticated request.
 
 Automatic updates execute the published Node.js service and dashboard with the permissions of the current account. GitHub supplies both the asset and its SHA-256 digest. This checks integrity, not independent publisher identity. Trust in the release account is required. Disable 自动更新 for manual checks only. Use the standalone dashboard for offline use.
+
+## Account groups
+
+Keep insight-accounts.json and accounts-v2.sqlite private. Paired clients share the local summaries. Filters are not an access-control boundary. Only register dedicated single-account homes. For ambiguous accounts, use manual labels without quota access.

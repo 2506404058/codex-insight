@@ -17,3 +17,5 @@ pair.key
 Thumbs.db
 dist/
 coverage/
+
+insight-accounts.json*

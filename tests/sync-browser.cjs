@@ -18,7 +18,31 @@ const root = path.join(tmp, 'codex-insight-sync')
 const contexts = []
 const date = new Date().toLocaleDateString('sv-SE')
 const report = () => ({
-  activity: [{ date, total: 957 }],
+  activity: [],
+  partitions: {
+    1111111111111111: {
+      activity: [{ date, total: 957 }],
+      limits: {
+        codex: {
+          primary: {
+            window_minutes: 300,
+            used_percent: 35,
+            resets_at: Math.floor(Date.now() / 1000) + 300,
+          },
+        },
+      },
+    },
+  },
+  accounts: [
+    {
+      id: '1111111111111111',
+      status: '有效',
+      plan: 'plus',
+      time: Date.now(),
+      periods: [{ minutes: 300, left: 65, reset: Math.floor(Date.now() / 1000) + 300 }],
+    },
+    { id: '2222222222222222', status: '未登录', periods: [{ minutes: 10080 }] },
+  ],
   limits: {
     codex: {
       primary: { window_minutes: 300, used_percent: 35, resets_at: Math.floor(Date.now() / 1000) + 300 },
@@ -63,7 +87,10 @@ async function run() {
     const port = probe.address().port
     await new Promise((r) => probe.close(r))
     const script = path.join(ext, 'sync.js')
-    fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replace('127.0.0.1:47391', '127.0.0.1:' + port))
+    fs.writeFileSync(
+      script,
+      fs.readFileSync(script, 'utf8').replace('127.0.0.1:47391', '127.0.0.1:' + port),
+    )
     const a = await browser(process.env.BROWSER_EXE),
       b = await browser(process.env.EDGE_EXE)
     await a.worker.evaluate(
@@ -75,6 +102,9 @@ async function run() {
     )
     await b.write('common', 12)
     await b.write('extra', 17)
+    const owner = '1111111111111111'
+    for (const x of [a, b])
+      await x.worker.evaluate((owner) => chrome.storage.local.set({ 'owner:abc': owner }), owner)
     assert.match(await a.sync(), /离线/)
     server = makeBridge(root, report)
     await new Promise((resolve, reject) =>
@@ -82,6 +112,11 @@ async function run() {
     )
     for (const x of [a, b, a]) assert.equal(await x.sync(), '已同步')
     for (const x of [a, b]) {
+      await x.page.locator('#accountFilter').selectOption(owner)
+      const info = await x.page.locator('#accountQuota p').allTextContents()
+      assert.match(info[0], /plus.*65%/)
+      assert.match(info[1], /未登录.*每周 未知/)
+      assert.ok(!info[1].includes('65%'))
       await x.page.locator('#linked').getByText('986', { exact: true }).waitFor()
       await x.page.locator('#linked').getByText('65%', { exact: true }).waitFor()
       for (const [source, total] of [
@@ -97,7 +132,7 @@ async function run() {
     const store = require('../plugins/codex-insight/server.cjs').openStore(root)
     const snapshot = store.read()
     store.close()
-    assert.equal(snapshot.web.ChatGPT[date].sent, 2)
+    assert.equal(snapshot.byAccount['1111111111111111'].ChatGPT[date].sent, 2)
     const page = await contexts[0].newPage()
     const html = handle({
       method: 'resources/read',
@@ -105,10 +140,24 @@ async function run() {
     }).contents[0].text.split('<!-- host bridge -->')[0]
     const data = require('../plugins/codex-insight/server.cjs').report(tmp)
     await page.setContent(html)
-    await page.evaluate((d) => render(d), { ...data, sync: snapshot })
+    await page.evaluate((d) => render(d), { ...data, accounts: report().accounts, sync: snapshot })
+    await page.locator('#accountFilter').selectOption(owner)
+    assert.match(await page.locator('#accountQuota').innerText(), /未登录/)
     await page.locator('#linked').getByText('29', { exact: true }).first().waitFor({ timeout: 4000 })
     const manage = await contexts[1].newPage()
     await manage.goto(b.worker.url().replace('background.js', 'manage.html'))
+    await manage.locator('#unbind').click()
+    await manage.locator('#bound').getByText('未归属').waitFor({ timeout: 4000 })
+    await manage.locator('#owner').fill('2222222222222222')
+    await manage.locator('#bind').click()
+    await manage.locator('#bound').getByText('2222222222222222').waitFor({ timeout: 4000 })
+    await b.sync()
+    await a.sync()
+    const isolated = await a.worker.evaluate(
+      async () => (await chrome.storage.local.get('snapshot')).snapshot.byAccount,
+    )
+    assert.equal(isolated[owner].ChatGPT[date].input, 12)
+    assert.equal(isolated['2222222222222222'].ChatGPT[date].input, 29)
     await manage.locator('#toggleSync').click()
     await manage.getByText('恢复同步', { exact: true }).waitFor({ timeout: 5000 })
     assert.equal(await b.sync(), '已暂停同步')
@@ -122,7 +171,10 @@ async function run() {
     await a.sync()
     assert.equal(
       await a.worker.evaluate(
-        async (date) => (await chrome.storage.local.get('snapshot')).snapshot.web.ChatGPT[date].input,
+        async (date) =>
+          (await chrome.storage.local.get('snapshot')).snapshot.byAccount['1111111111111111'].ChatGPT[
+            date
+          ].input,
         date,
       ),
       12,

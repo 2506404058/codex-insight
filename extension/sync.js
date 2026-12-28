@@ -8,7 +8,7 @@ const Sync = (() => {
       key,
       utf.encode(JSON.stringify({ ...request, at: Date.now() })),
     )
-    const response = await fetch('http://127.0.0.1:47391/v1/sync', {
+    const response = await fetch('http://127.0.0.1:47391/v2/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       redirect: 'error',
@@ -63,7 +63,7 @@ const Sync = (() => {
           .filter(([k]) => k.startsWith('msg:'))
           .map(([, r]) => {
             const { id, day, role, tokens, dated, source } = r
-            return { id, day, role, tokens, dated, source }
+            return { id, day, role, tokens, dated, source, owner: data['owner:' + r.chat] }
           })
         result = await exchange(key, { ...request, rows })
       }
