@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Codex Insight · ChatGPT</title
+  ><link rel="stylesheet" href="style.css" />
+  <main>
+    <header>
+      <img src="mark.svg" alt="" />
+      <div>
+        <h1>Codex Insight</h1>
+        <small id="state">ChatGPT · 本机统计</small>
+      </div>
+      <button id="manage">数据管理</button>
+    </header>
+    <div class="line">
+      <h2>用量总览</h2>
+      <select id="range" aria-label="统计范围">
+        <option value="1">今天</option>
+        <option value="7" selected>近 7 天</option>
+        <option value="30">近 30 天</option>
+        <option value="0">全部</option>
+      </select>
+    </div>
+    <div id="cards"></div>
+    <div class="split">
+      <section>
+        <h2>近七日消息</h2>
+        <p><i></i>发送　<i class="mint"></i>回复</p>
+        <div id="trend"></div>
+      </section>
+      <section>
+        <h2>回复模型分布</h2>
+        <div id="models"></div>
+      </section>
+    </div>
+    <section>
+      <div class="line">
+        <h2>过去一年的活跃度</h2>
+        <small id="days"></small>
+      </div>
+      <div id="scroll"><div id="heat"></div></div>
+      <small id="legend">少　</small>
+    </section>
+    <p id="note"></p>
+  </main>
+  <script src="metrics.js"></script>
+  <script src="dashboard.js"></script>
+</html>

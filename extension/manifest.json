@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Codex Insight · ChatGPT",
+  "version": "3.0.0",
+  "description": "在 ChatGPT 网页查看本地消息统计、活跃时间和文本 Token 估算。",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "打开 Codex Insight"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_page": "manage.html",
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*"],
+      "exclude_matches": ["https://chatgpt.com/share/*"],
+      "js": ["metrics.js", "content.js"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["dashboard.html"],
+      "matches": ["https://chatgpt.com/*"]
+    }
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

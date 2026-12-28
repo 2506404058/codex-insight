@@ -9,7 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test tests/insight.test.cjs tests/updates.test.cjs",
+    "test": "node --test tests/insight.test.cjs tests/updates.test.cjs tests/extension.test.cjs",
     "start": "node scripts/serve.cjs",
     "demo": "node scripts/serve.cjs --demo",
     "report": "node plugins/codex-insight/server.cjs --report",

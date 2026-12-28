@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>数据管理 · Codex Insight</title
+  ><link rel="stylesheet" href="style.css" />
+  <main>
+    <header>
+      <img src="mark.svg" alt="" />
+      <h1>数据管理</h1>
+      <a href="dashboard.html">返回仪表盘</a>
+    </header>
+    <section>
+      <h2>本机记录</h2>
+      <p>
+        同一浏览器配置中的账号共用统计。仅保存消息和会话
+        ID、角色、日期、模型、估算值与活跃时间，不保存正文。暂停后重新开启，会重新扫描当前打开的对话。
+      </p>
+      <button id="pause">暂停记录</button> <button id="clear">清空并暂停</button>
+    </section>
+    <section>
+      <h2>导入历史聊天</h2>
+      <p>
+        解压 ChatGPT 数据导出包，选择 conversations.json 或其 JSON
+        分卷。只处理当前分支中带日期的文本消息。相同消息 ID
+        按导入记录校正，重复导入不会累加。文件只在本机解析。
+      </p>
+      <input type="file" multiple accept=".json" id="files" />
+      <p id="status" role="status"></p>
+    </section>
+  </main>
+  <script src="metrics.js"></script>
+  <script src="manage.js"></script>
+</html>

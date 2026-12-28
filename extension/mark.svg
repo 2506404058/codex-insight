@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80" role="img" aria-label="Codex Insight">
+<rect width="80" height="80" rx="20" fill="#191b36"/>
+<g fill="none" stroke-linecap="round" stroke-width="9">
+<path d="M19 53V41" stroke="#8975ff"/><path d="M33 53V27" stroke="#ad9aff"/>
+<path d="M47 53V36" stroke="#9ccdfc"/><path d="M61 53V19" stroke="#62dfbf"/>
+</g><path d="M18 64H62" stroke="#fff" opacity=".45" stroke-width="3" stroke-linecap="round"/>
+</svg>

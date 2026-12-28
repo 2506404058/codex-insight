@@ -4,6 +4,18 @@
 
 Compare token use and cache hits across models, check the latest recorded quota windows, and see which local projects account for your usage. The dashboard currently uses Simplified Chinese. This is an independent community project.
 
+## ChatGPT extension for Chrome and Edge
+
+Download the current branch with **Code → Download ZIP** and extract it. Open `chrome://extensions` or `edge://extensions`, enable developer mode and choose **Load unpacked**. Select the [extension](extension/) directory containing `manifest.json`. Refresh ChatGPT and click **Codex Insight** in the sidebar or use the browser toolbar icon. No Node.js or API key is required.
+
+![ChatGPT dashboard with synthetic data](docs/extension.png)
+
+The extension counts loaded messages and estimates tokens from visible text. Messages without timestamps use the date first seen. These estimates do not indicate account quota. Open **数据管理** to pause collection, clear records or import extracted `conversations.json` files.
+
+Message and conversation IDs, roles, dates, model names and usage metrics stay in the browser profile. Message bodies are discarded. Accounts in the same profile share statistics. The extension keeps its records separate from local Codex logs. [Detailed guide in Chinese](docs/extension.md)
+
+## Local Codex dashboard
+
 ![Dashboard with synthetic sessions](docs/dashboard.png)
 
 ## Try it locally

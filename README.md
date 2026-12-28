@@ -1,7 +1,29 @@
 <p align="center"><img src="plugins/codex-insight/assets/mark.svg" width="78" alt=""></p>
 <h1 align="center">Codex Insight</h1>
-<p align="center">读懂本机 Codex 用量，按模型比较 Token 消耗与缓存命中率。</p>
+<p align="center">查看 Codex 本机用量，或在 ChatGPT 网页追踪聊天活跃度。</p>
 <p align="center"><a href="README.en.md">English</a> · <a href="#安装到-codex">安装</a> · <a href="https://github.com/2506404058/codex-insight/releases">下载版本</a> · <a href="LICENSE">MIT</a></p>
+
+| 使用场景 | 入口 | 数据来源 |
+| --- | --- | --- |
+| [ChatGPT 网页](#在-chatgpt-网页使用) | Chrome / Edge 扩展 | 已加载的消息和手动导入的历史记录 |
+| [Codex 桌面端](#安装到-codex) | 侧栏插件 | 本机 Codex 日志和 CLI 额度查询 |
+| [浏览器查看 Codex 日志](#在本机预览-codex-仪表盘) | Node.js 本机服务 | 本机 Codex 日志或模拟数据 |
+
+## 在 ChatGPT 网页使用
+
+无需 Node.js 或 API Key。请使用包含 [extension](extension/) 目录的源码，旧版桌面安装包不含网页扩展。
+
+1. 在 GitHub 当前分支选择 **Code → Download ZIP** 并解压，或克隆当前分支。
+2. 打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，点击“加载已解压的扩展程序”，选择直接包含 `manifest.json` 的 `extension` 目录。
+3. 刷新 ChatGPT，在侧栏点击 **Codex Insight**。侧栏收起时可用浮动按钮或浏览器工具栏图标。
+
+![ChatGPT 扩展使用模拟数据展示消息量、模型分布和活跃热力图](docs/extension.png)
+
+扩展默认在本地记录消息与会话 ID、日期、角色、模型和统计值，不保存正文。可在“数据管理”暂停、清空或导入解压后的 `conversations.json`。同一浏览器配置中的不同账号共用统计。
+
+**统计范围**　仅覆盖已加载或导入的消息。缺少时间的消息按首次看到的日期记录。Token 根据可见文本粗估，无法据此判断官方额度。网页记录与 Codex 日志分别存储。[查看导入、隐私和排错说明](docs/extension.md)
+
+## 在本机预览 Codex 仪表盘
 
 ![使用模拟数据的 Codex Insight 仪表盘，展示用量卡片、活跃日、Token 构成和七日趋势](docs/dashboard.png)
 
