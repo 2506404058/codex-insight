@@ -1,7 +1,7 @@
 <p align="center"><img src="plugins/codex-insight/assets/mark.svg" width="78" alt=""></p>
 <h1 align="center">Codex Insight</h1>
 <p align="center">查看 Codex 本机用量，或在 ChatGPT 网页追踪聊天活跃度。</p>
-<p align="center"><a href="README.en.md">English</a> · <a href="#安装到-codex">安装</a> · <a href="https://github.com/2506404058/codex-insight/releases">下载版本</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="README.en.md">English</a> · <a href="#安装到-codex">安装</a> · <a href="https://github.com/2506404058/codex-insight/releases">下载版本</a> · <a href="PRIVACY.md#zh-cn">隐私政策</a> · <a href="LICENSE">MIT</a></p>
 
 | 使用场景 | 入口 | 数据来源 |
 | --- | --- | --- |

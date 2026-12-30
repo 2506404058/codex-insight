@@ -1,6 +1,6 @@
 # Codex Insight
 
-[简体中文](README.md) · [Releases](https://github.com/2506404058/codex-insight/releases/latest) · [MIT](LICENSE)
+[简体中文](README.md) · [Releases](https://github.com/2506404058/codex-insight/releases/latest) · [Privacy Policy](PRIVACY.md#en) · [MIT](LICENSE)
 
 Compare token use and cache hits across models, check the latest recorded quota windows, and see which local projects account for your usage. The dashboard currently uses Simplified Chinese. This is an independent community project.
 
