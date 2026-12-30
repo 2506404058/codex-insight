@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.1
+
+- Continue scanning readable log folders when another folder is unavailable.
+- Show account refresh and sync failures in the desktop dashboard, including filtered views.
+- Exercise recovery and version consistency in unit tests. Run isolated Chrome for Testing and Edge integration checks in CI.
+- Set the supported Node.js minimum to 22.13 for built-in SQLite. The standalone extension still requires no Node.js.
+
 ## 3.2.0
 
 - Add explicit per-session account binding and separate account and client selectors.

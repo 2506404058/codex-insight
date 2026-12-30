@@ -130,8 +130,14 @@ function report(root = defaultHome) {
   const present = new Set()
   for (const folder of ['sessions', 'archived_sessions']) {
     const dir = path.join(root, folder)
-    if (!fs.existsSync(dir)) continue
-    for (const rel of fs.readdirSync(dir, { recursive: true })) {
+    let files
+    try {
+      files = fs.readdirSync(dir, { recursive: true })
+    } catch (error) {
+      if (error.code !== 'ENOENT') skipped++
+      continue
+    }
+    for (const rel of files) {
       if (!rel.endsWith('.jsonl')) continue
       const candidate = path.join(dir, rel)
       try {
@@ -331,7 +337,7 @@ function accountWindows(home = defaultHome, verify, spawn = require('node:child_
           else finish(windows)
         }
       })
-    send('initialize', 1, { clientInfo: { name: 'codex-insight', version: '3.2.0' } })
+    send('initialize', 1, { clientInfo: { name: 'codex-insight', version: '3.2.1' } })
   })
 }
 
@@ -418,7 +424,7 @@ function acceptSnapshot(old, result, now = Date.now()) {
     return { ...next, status: result.status === '未登录' ? '未登录' : '无法核实' }
   return { ...next, time: now, windows: result.windows, plan: result.plan }
 }
-let checkingAccounts
+let checkingAccounts, accountRefreshFailed = false
 async function checkAccounts(root, only, read = accountWindows) {
   const target = path.join(root, 'insight-accounts.json')
   const before = fs.readFileSync(target, 'utf8')
@@ -672,27 +678,38 @@ function makeBridge(root, getReport = report) {
   return server
 }
 let desktopStore,
-  bridgeStarted = false
+  bridgeStarted = false,
+  bridgeIssue
 function connectDesktop() {
-  if (bridgeStarted || !fs.existsSync(path.join(syncRoot, 'pair.key'))) return
+  if (bridgeStarted) return
+  bridgeIssue = undefined
+  if (!fs.existsSync(path.join(syncRoot, 'pair.key'))) return
   try {
     desktopStore = openStore(syncRoot)
-    bridgeStarted = true
     fs.writeFileSync(path.join(syncRoot, 'desktop.started'), String(Date.now()))
+    bridgeStarted = true
     const listen = () => {
       try {
         const server = makeBridge(syncRoot)
+        server.once('listening', () => { bridgeIssue = undefined })
         server.once('error', () => {
+          bridgeIssue = 'listen'
           server.close()
           setTimeout(listen, 30000).unref()
         })
         server.listen(syncPort, '127.0.0.1').unref()
       } catch {
+        bridgeIssue = 'bridge'
         setTimeout(listen, 30000).unref()
       }
     }
     listen()
-  } catch {}
+  } catch {
+    bridgeIssue = 'storage'
+    desktopStore?.close()
+    desktopStore = undefined
+    bridgeStarted = false
+  }
 }
 
 const uri = 'ui://usage/dashboard.html',
@@ -724,7 +741,7 @@ function handle({ method, params }) {
       return {
         protocolVersion: params.protocolVersion,
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'codex-insight', version: '3.2.0' },
+        serverInfo: { name: 'codex-insight', version: '3.2.1' },
       }
     case 'ping':
       return {}
@@ -772,18 +789,24 @@ function handle({ method, params }) {
         else {
           if (params.arguments?.refreshQuota === true && !checkingAccounts)
             checkingAccounts = checkAccounts(defaultHome)
-              .catch(() => {})
+              .then(
+                () => { accountRefreshFailed = false },
+                () => { accountRefreshFailed = true },
+              )
               .finally(() => (checkingAccounts = null))
           if (checkingAccounts) d.quotaStatus = 'loading'
+          else if (accountRefreshFailed) d.quotaStatus = 'saveFailed'
         }
         connectDesktop()
+        if (bridgeIssue) d.syncIssue = bridgeIssue
         if (desktopStore)
           try {
             desktopStore.save(d)
             d.sync = desktopStore.read()
           } catch {
-            d.syncError = true
+            d.syncIssue = 'storage'
           }
+        if (d.syncIssue) d.syncError = true
         return { structuredContent: d, content: [{ type: 'text', text: '统计数据已加载' }] }
       }
   }

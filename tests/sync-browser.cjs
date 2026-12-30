@@ -91,8 +91,11 @@ async function run() {
       script,
       fs.readFileSync(script, 'utf8').replace('127.0.0.1:47391', '127.0.0.1:' + port),
     )
-    const a = await browser(process.env.BROWSER_EXE),
-      b = await browser(process.env.EDGE_EXE)
+    const edge = process.env.EDGE_EXE || (process.platform === 'win32' &&
+      path.join(process.env['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe'))
+    if (!edge) throw Error('Set EDGE_EXE to the Microsoft Edge executable')
+    const a = await browser(process.env.BROWSER_EXE || chromium.executablePath()),
+      b = await browser(edge)
     await a.worker.evaluate(
       (date) =>
         chrome.storage.local.set({
@@ -140,7 +143,14 @@ async function run() {
     }).contents[0].text.split('<!-- host bridge -->')[0]
     const data = require('../plugins/codex-insight/server.cjs').report(tmp)
     await page.setContent(html)
-    await page.evaluate((d) => render(d), { ...data, accounts: report().accounts, sync: snapshot })
+    const view = { ...data, accounts: report().accounts, sync: snapshot }
+    await page.evaluate((d) => render(d), { ...view, syncIssue: 'storage', quotaStatus: 'saveFailed' })
+    await page.locator('#accountFilter').selectOption(owner)
+    assert.match(await page.locator('#status').innerText(), /同步存储不可用/)
+    assert.match(await page.locator('#quotaNote').innerText(), /上次快照/)
+    await page.evaluate((d) => render(d), view)
+    assert.doesNotMatch(await page.locator('#status').innerText(), /同步存储不可用/)
+    assert.equal(await page.locator('#quotaNote').textContent(), '')
     await page.locator('#accountFilter').selectOption(owner)
     assert.match(await page.locator('#accountQuota').innerText(), /未登录/)
     await page.locator('#linked').getByText('29', { exact: true }).first().waitFor({ timeout: 4000 })

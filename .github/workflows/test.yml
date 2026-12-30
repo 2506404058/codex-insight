@@ -18,3 +18,17 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
       - run: npm run build:runtime
+
+  browser:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.58.2
+      - run: npx --no-install playwright install chromium --no-shell
+      - run: npm run test:browser

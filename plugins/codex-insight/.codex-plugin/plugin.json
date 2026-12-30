@@ -1,6 +1,6 @@
 {
   "name": "codex-insight",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Local Codex session metrics, token usage, cache hits and quota snapshots.",
   "author": {
     "name": "2506404058"

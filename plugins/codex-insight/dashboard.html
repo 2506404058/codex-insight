@@ -406,7 +406,7 @@
           <option value="custom">自定义</option>
         </select>
         <button id="refresh">刷新</button>
-        <span id="version">v3.2.0</span>
+        <span id="version">v3.2.1</span>
         <button id="checkUpdate" title="检查并安装最新正式版" hidden>检查更新</button>
         <label id="autoLabel" hidden><input type="checkbox" id="autoUpdate" />自动更新</label>
       </div>
@@ -985,6 +985,7 @@
           d = {
             ...(d.partitions?.[owner] || empty),
             quotaStatus: d.quotaStatus,
+            syncIssue: d.syncIssue,
             sync: sync && { ...sync, web: sync.byAccount?.[owner] || {} },
           }
         }
@@ -996,7 +997,12 @@
           d.sessions +
           ' 个会话 · 更新于 ' +
           time(d.updated) +
-          (d.skipped ? ' · 跳过 ' + d.skipped + ' 个文件' : '')
+          (d.skipped ? ' · 跳过 ' + d.skipped + ' 个文件或目录' : '') +
+          ({
+            storage: ' · 同步存储不可用，请检查磁盘空间和目录权限后刷新。',
+            listen: ' · 同步端口 47391 暂不可用，30 秒后重试。',
+            bridge: ' · 同步服务启动失败，请检查配对文件。30 秒后重试。',
+          }[d.syncIssue] || '')
         $('limits').replaceChildren()
         for (let [name, v] of Object.entries(d.limits))
           for (let x of [v.primary, v.secondary]) {
@@ -1024,6 +1030,7 @@
           {
             loading: '正在向 Codex 查询额度…',
             failed: '账户查询失败。请确认 Codex CLI 已登录，再点刷新。',
+            saveFailed: '账号额度刷新未完成，仍显示上次快照。请检查账号设置和写入权限后重试。',
             expired: '当前周期尚无可用数据，稍后会自动重试。',
           }[d.quotaStatus] || ''
         for (const id of ['model', 'tokenModel']) {
@@ -1182,7 +1189,7 @@
       $('range').onchange = () => complete && render(complete)
       rpc('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'codex-insight', version: '3.2.0' },
+        appInfo: { name: 'codex-insight', version: '3.2.1' },
         appCapabilities: {},
       })
         .then((init) => {

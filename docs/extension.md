@@ -1,6 +1,6 @@
-# Codex Insight 网页扩展 3.2.0
+# Codex Insight 网页扩展 3.2.1
 
-独立使用无需 Node.js 或 API Key。可选的本机同步需要 Node.js 22.13+ 和 3.2.0 的桌面插件或独立同步服务。
+独立使用无需 Node.js 或 API Key。可选的本机同步需要 Node.js 22.13+ 和 3.2.1 的桌面插件或独立同步服务。
 
 ## 设备与同步
 

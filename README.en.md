@@ -4,7 +4,11 @@
 
 Compare token use and cache hits across models, check the latest recorded quota windows, and see which local projects account for your usage. The dashboard currently uses Simplified Chinese. This is an independent community project.
 
-## Account filters and quotas in 3.2.0
+## Troubleshooting in 3.2.1
+
+Skipped files or directories can leave totals incomplete. Check read permissions and refresh. A missing archive folder is normal. If an account refresh fails, the dashboard keeps the previous snapshot. Wait for other account edits to finish, check write permissions and refresh manually. For storage errors, check free space and permissions. The desktop retries listener and pairing startup failures every 30 seconds.
+
+## Account filters and quotas
 
 Upgrade the desktop and browser extensions together. Keep the pairing file and reload both. Run `npm run accounts -- new` for a manual label or `npm run accounts -- add "absolute path to a dedicated signed-in Codex home"` for quota checks. Bind individual sessions explicitly. Unassigned records stay separate. Only matching labels deduplicate across browsers. Paired clients can view all summaries. Use manual labels for ambiguous identities, including multiple workspaces sharing an email address. Tests use simulated accounts, not live authorization. [Setup and rollback in Chinese](docs/accounts.md)
 
@@ -32,7 +36,7 @@ Accounts in the same browser profile share statistics. With pairing enabled, eac
 
 ## Try it locally
 
-Download and extract the source or clone the repository. Install [Node.js 22+](https://nodejs.org/). No npm packages or API keys are required. In the repository root run `npm run demo` for synthetic data or `npm start` for local logs. Open the loopback URL printed in the terminal. Press Ctrl+C to stop the server.
+Download and extract the source or clone the repository. Install [Node.js 22.13+](https://nodejs.org/). No npm packages or API keys are required. In the repository root run `npm run demo` for synthetic data or `npm start` for local logs. Open the loopback URL printed in the terminal. Press Ctrl+C to stop the server.
 
 ## Desktop sidebar
 

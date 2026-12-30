@@ -2,7 +2,13 @@
 const { chromium } = require('playwright')
 const path = require('node:path')
 const assert = require('node:assert/strict')
-const ext = path.resolve(__dirname, '../extension')
+const fs = require('node:fs')
+const ext = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'insight-fixture-'))
+process.on('exit', () => fs.rmSync(ext, { recursive: true, force: true }))
+fs.cpSync(path.resolve(__dirname, '../extension'), ext, {
+  recursive: true,
+  filter: (file) => path.basename(file) !== 'pair.json',
+})
 async function run() {
   const context = await chromium.launchPersistentContext('', {
     ...(process.env.BROWSER_EXE ? { executablePath: process.env.BROWSER_EXE } : { channel: 'chromium' }),

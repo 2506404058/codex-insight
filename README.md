@@ -9,7 +9,13 @@
 | [Codex 桌面端](#安装到-codex) | 侧栏插件 | 本机 Codex 日志和 CLI 额度查询 |
 | [浏览器查看 Codex 日志](#在本机预览-codex-仪表盘) | Node.js 本机服务 | 本机 Codex 日志或模拟数据 |
 
-## 3.2.0 多账号与额度
+## 3.2.1 刷新与同步排错
+
+- **跳过文件或目录**：统计可能不完整。检查本机日志目录的读取权限后刷新。没有归档目录属于正常情况。
+- **账号额度刷新未完成**：当前仍展示上次快照。等待其他账号管理操作结束，检查配置目录写入权限，再手动刷新。
+- **同步存储不可用**：检查磁盘空间和同步目录权限，然后刷新。同步端口被占用或配对文件异常时，桌面端每 30 秒重试。请勿公开配对文件或数据库。
+
+## 多账号与额度
 
 在完整包目录运行 `npm run accounts -- new` 创建匿名编号，或用 `npm run accounts -- add "独立配置的绝对路径"` 登记已授权账号。桌面和浏览器可分别筛选账号与客户端。在“数据管理”按会话绑定，未确认的历史记录不自动分配。额度显示套餐、来源、更新时间、恢复时间及有效状态。
 
@@ -19,7 +25,7 @@
 
 从 3.1.0 开始，Codex 桌面插件、Chrome 和 Edge 可以共用一个本机统计库。打开 **跨端用量**，按当前日期范围切换全部、Codex、ChatGPT、Chrome 或 Edge。同一条网页消息在两个浏览器明确绑定同一账号时，ChatGPT 总数只计一次。Codex 的日志 Token 与网页文本估算分列，合计仍为估算值。
 
-1. 使用 Node.js 22.13+（推荐 24），从同一份 3.2.0 源码安装桌面插件和下方的网页扩展。如果正式版尚未包含此功能，请按“从下载的目录安装”操作。
+1. 使用 Node.js 22.13+（推荐 24），从同一份 3.2.1 源码安装桌面插件和下方的网页扩展。如果正式版尚未包含此功能，请按“从下载的目录安装”操作。
 2. 在包含 `package.json` 的目录运行 `npm run pair`。如果浏览器加载的是另一份解压目录，运行 `npm run pair -- "扩展目录的完整路径"`。两个浏览器加载同一目录只需配对一次。
 3. 重新启动 Codex，重新加载两个浏览器的扩展并刷新 ChatGPT。打开“数据管理 → 设备与同步”，点击“立即同步”。首次连接自动读取本配置原有的统计，升级时请保留安装路径，避免卸载。
 
@@ -45,7 +51,7 @@
 
 ![使用模拟数据的 Codex Insight 仪表盘，展示用量卡片、活跃日、Token 构成和七日趋势](docs/dashboard.png)
 
-**先体验**　安装 [Node.js 22 或更高版本](https://nodejs.org/)，下载并解压 [最新版本](https://github.com/2506404058/codex-insight/releases/latest)，在包含 `package.json` 的目录运行以下命令。无需安装 npm 依赖。
+**先体验**　安装 [Node.js 22.13 或更高版本](https://nodejs.org/)，下载并解压 [最新版本](https://github.com/2506404058/codex-insight/releases/latest)，在包含 `package.json` 的目录运行以下命令。无需安装 npm 依赖。
 
 ```sh
 npm run demo
@@ -55,7 +61,7 @@ npm run demo
 
 ## 安装到 Codex
 
-需要 Node.js 22+、Git，以及支持 `codex plugin` 的 [Codex CLI](https://developers.openai.com/codex/cli/)。桌面端需要支持本地 MCP 插件和侧栏应用。请先检查源码，再安装本地插件。
+需要 Node.js 22.13+、Git，以及支持 `codex plugin` 的 [Codex CLI](https://developers.openai.com/codex/cli/)。桌面端需要支持本地 MCP 插件和侧栏应用。请先检查源码，再安装本地插件。
 
 ```sh
 codex plugin marketplace add 2506404058/codex-insight
