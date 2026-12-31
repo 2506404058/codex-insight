@@ -337,7 +337,7 @@ function accountWindows(home = defaultHome, verify, spawn = require('node:child_
           else finish(windows)
         }
       })
-    send('initialize', 1, { clientInfo: { name: 'codex-insight', version: '3.2.1' } })
+    send('initialize', 1, { clientInfo: { name: 'codex-insight', version: '3.2.2' } })
   })
 }
 
@@ -741,7 +741,7 @@ function handle({ method, params }) {
       return {
         protocolVersion: params.protocolVersion,
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'codex-insight', version: '3.2.1' },
+        serverInfo: { name: 'codex-insight', version: '3.2.2' },
       }
     case 'ping':
       return {}
@@ -756,7 +756,8 @@ function handle({ method, params }) {
             inputSchema: {
               type: 'object',
               properties: {
-                action: { type: 'string', enum: ['status', 'check', 'enable', 'disable'] },
+                version: { type: 'string' },
+                action: { type: 'string', enum: ['status', 'check', 'install', 'enable', 'notify', 'disable'] },
               },
               required: ['action'],
               additionalProperties: false,

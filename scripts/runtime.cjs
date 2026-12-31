@@ -7,10 +7,10 @@ const { version } = require('../package.json')
 verify(plugin, version)
 const bundle = {
   version,
-  format: 1,
+  format: 2,
   files: Object.fromEntries(files.map((f) => [f, fs.readFileSync(path.join(plugin, f), 'utf8')])),
 }
-const out = path.join(root, 'dist', 'codex-insight-runtime-' + version + '.json')
+const out = path.join(root, 'dist', 'codex-insight-runtime-' + version + '.unsigned.json')
 fs.mkdirSync(path.dirname(out), { recursive: true })
 const bytes = JSON.stringify(bundle)
 fs.writeFileSync(out, bytes)

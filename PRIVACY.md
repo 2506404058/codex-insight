@@ -6,7 +6,7 @@
 
 ## 简体中文
 
-更新于 2026 年 12 月 30 日，适用于 Codex Insight v3.2.1 的桌面插件、本机预览、浏览器扩展和可选同步服务。
+更新于 2026 年 12 月 31 日，适用于 Codex Insight v3.2.2 的桌面插件、本机预览、浏览器扩展和可选同步服务。
 
 Codex Insight 在你的设备上计算用量。项目没有运营集中收集用量的服务器，也没有内置广告或第三方分析 SDK。程序不会把聊天正文、会话日志或个人用量统计发送给项目维护者。额度查询和版本更新可能联网，具体见下文。
 
@@ -27,7 +27,7 @@ Codex Insight 在你的设备上计算用量。项目没有运营集中收集用
 - **同机同步（可选）**。配对后，扩展约每分钟通过 `127.0.0.1:47391` 交换数据。请求包含随机配置标识、浏览器名称、版本标识、消息 ID、账号编号、日期及时间标记、角色、来源和估算值，不包含聊天正文、会话 ID、模型或项目目录。服务返回合并统计、客户端状态和桌面用量及额度摘要。所有持有配对密钥的客户端都可能看到各账号摘要，账号筛选不能隔离访问权限。
 - **本机存储**。同步传输使用 AES-GCM。共享密钥位于 `CODEX_HOME/codex-insight-sync/pair.key` 和已配对扩展目录的 `pair.json`。同步目录下的 `accounts-v2.sqlite` 保存各配置最新的消息统计记录和桌面摘要，旧版 `usage.sqlite` 可能仍保留。数据库未加密，依赖设备和文件访问权限。独立网页预览仅监听本机回环地址，没有用户登录验证，共享电脑上用完请停止服务。
 - **查询额度**。桌面额度快照缺失、过期或手动刷新时，插件可能启动 Codex CLI，使用已有登录状态向 OpenAI 查询账号或额度。登记的独立配置用于核对身份和额度，不扫描其中的聊天。此查询不发送聊天提示词。
-- **检查更新**。桌面插件默认自动检查 GitHub 正式版，可在面板关闭“自动更新”。手动检查仍可下载并安装更新。元数据查询可能使用本机已登录的 GitHub CLI，公开更新包单独匿名下载。更新状态、运行包和备份位于 `CODEX_HOME/codex-insight-updates/`。独立网页扩展不使用此更新器。
+- **检查更新**。桌面插件默认仅检查 GitHub 正式版元数据。选择“仅手动检查”可关闭定时联网。确认安装指定版本或明确开启自动安装后，插件才会下载并验签运行包。元数据查询可能使用本机已登录的 GitHub CLI，公开更新包单独匿名下载。更新状态、运行包和备份位于 `CODEX_HOME/codex-insight-updates/`。独立网页扩展不使用此更新器。
 
 外部服务可能收到 IP 地址、请求时间和相应账号的请求信息。使用这些服务及其客户端时，另请参阅 [OpenAI 隐私政策](https://openai.com/policies/privacy-policy/)和 [GitHub 隐私声明](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)。
 
@@ -47,7 +47,7 @@ Codex Insight 在你的设备上计算用量。项目没有运营集中收集用
 
 ## English
 
-Updated December 30, 2026. This policy covers the Codex Insight v3.2.1 desktop plugin, local preview, browser extension and optional sync service.
+Updated December 31, 2026. This policy covers the Codex Insight v3.2.2 desktop plugin, local preview, browser extension and optional sync service.
 
 Codex Insight calculates usage on your device. The project runs no central usage collection service and embeds no advertising or third-party analytics SDKs. The software does not send chat text, session logs or personal usage statistics to the maintainer. Quota checks and updates can use the internet as described below.
 
@@ -68,7 +68,7 @@ Identifiers, paths and project names may reveal personal or work information. Ke
 - **Optional same-device sync.** Paired extensions exchange data about once a minute over `127.0.0.1:47391`. Requests include random profile and revision IDs, browser name, message IDs, account IDs, dates and timing flags, roles, sources and estimates. They exclude message text, conversation IDs, models and project folders. Clients receive merged statistics, client status and desktop usage and quota summaries. All clients with the pairing key can access shared account summaries. Filters do not restrict access.
 - **Local storage.** Sync traffic uses AES-GCM. The shared key resides in `CODEX_HOME/codex-insight-sync/pair.key` and each paired extension's `pair.json`. The sync directory contains `accounts-v2.sqlite` with each profile's latest message statistics and desktop summaries. A legacy `usage.sqlite` may remain. These databases are unencrypted and rely on device and file permissions. The standalone web preview listens only on loopback and has no user authentication. Stop it after use on shared machines.
 - **Quota checks.** When a quota snapshot is missing, expired or manually refreshed, the plugin may launch the Codex CLI to query OpenAI for account or quota information using your existing login. Registered secondary profiles are used for identity and quota checks without scanning their chats. These checks send no chat prompts.
-- **Updates.** The desktop plugin checks GitHub releases automatically by default. Turn off 自动更新 in the dashboard to disable automatic checks. Manual checks can still download and install updates. Metadata requests may use your signed-in GitHub CLI. Public assets are downloaded separately without authentication. Update state, runtimes and backups reside in `CODEX_HOME/codex-insight-updates/`. The standalone extension does not use this updater.
+- **Updates.** The desktop plugin checks GitHub releases automatically by default. Select 仅手动检查 to disable scheduled requests. Manual checks retrieve metadata only. Downloads require confirmation of a specific version or prior opt-in to automatic installation. Metadata requests may use your signed-in GitHub CLI. Public assets are downloaded separately without authentication. Update state, runtimes and backups reside in `CODEX_HOME/codex-insight-updates/`. The standalone extension does not use this updater.
 
 External services may receive your IP address, request time and account-related request information. See the [OpenAI Privacy Policy](https://openai.com/policies/privacy-policy/) and [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for their respective services and clients.
 

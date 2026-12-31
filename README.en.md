@@ -4,7 +4,7 @@
 
 Compare token use and cache hits across models, check the latest recorded quota windows, and see which local projects account for your usage. The dashboard currently uses Simplified Chinese. This is an independent community project.
 
-## Troubleshooting in 3.2.1
+## Troubleshooting in 3.2.2
 
 Skipped files or directories can leave totals incomplete. Check read permissions and refresh. A missing archive folder is normal. If an account refresh fails, the dashboard keeps the previous snapshot. Wait for other account edits to finish, check write permissions and refresh manually. For storage errors, check free space and permissions. The desktop retries listener and pairing startup failures every 30 seconds.
 
@@ -62,13 +62,13 @@ codex plugin marketplace remove codex-insight
 
 Starting with launcher v2.3.1, scheduled and manual checks prefer the current user's GitHub CLI login for github.com. Without the CLI or a login, the launcher uses the anonymous API. The status line shows GitHub CLI or 匿名. To switch to authenticated checks, run `gh auth login --hostname github.com` and click 检查更新 again.
 
-**Upgrade the complete plugin package once when moving from v2.3.0.** A runtime-only update leaves the launcher unchanged. Follow the instructions above and restart the desktop client.
+**Coming from v3.2.1 or earlier?** Disable legacy automatic updates, manually install a trusted full package once and restart. Old launchers cannot verify the new format. See [ZIP verification](SECURITY.md).
 
 ## Automatic updates
 
-Since v2.3.0 the desktop plugin downloads and runs code from this repository's latest stable GitHub Release by default. Enable this only if you trust the publisher. The toolbar switch 自动更新 opts out. 检查更新 checks and installs immediately. The demo, CLI report and browser server do not auto-update.
+Version 3.2.2 defaults to notifications and preserves a previous opt-out. 检查更新 checks metadata only. Confirm 安装 v… for a single version. A changed release requires fresh approval. Select 自动安装 and confirm to allow future scheduled installs. 仅手动检查 disables background checks. Demo, CLI reports and standalone web previews never auto-update.
 
-The MCP service checks at startup and hourly while running, contacting GitHub at most once per 24 hours automatically. Only higher vX.Y.Z releases with a matching runtime asset and GitHub SHA-256 digest qualify. The launcher tests a staged copy and backs up the previous runtime before switching. A broken runtime falls back on restart. Reopen the app to reload its interface.
+The MCP service checks at startup and hourly while running, contacting GitHub at most once per 24 hours automatically. Only higher vX.Y.Z releases with a matching runtime asset, GitHub SHA-256 digest and valid Ed25519 signature qualify. The launcher tests a staged copy and backs up the previous runtime before switching. A broken runtime falls back on restart. Reopen the app to reload its interface.
 
 The launcher and marketplace ID stay fixed. Update the installation separately for launcher changes, including the initial upgrade from 2.2.0. For pinned sources replace the dedicated marketplace reference first. Backups and state remain in the codex-insight-updates directory under CODEX_HOME after uninstall. No logs or usage metrics are sent to GitHub.
 

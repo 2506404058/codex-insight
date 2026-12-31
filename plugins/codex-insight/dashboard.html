@@ -406,9 +406,14 @@
           <option value="custom">自定义</option>
         </select>
         <button id="refresh">刷新</button>
-        <span id="version">v3.2.1</span>
-        <button id="checkUpdate" title="检查并安装最新正式版" hidden>检查更新</button>
-        <label id="autoLabel" hidden><input type="checkbox" id="autoUpdate" />自动更新</label>
+        <span id="version">v3.2.2</span>
+        <button id="checkUpdate" title="仅检查最新正式版" hidden>检查更新</button>
+        <button id="installUpdate" hidden></button>
+        <select id="updateMode" hidden aria-label="更新方式">
+          <option value="notify">仅检查更新</option>
+          <option value="auto">自动安装</option>
+          <option value="off">仅手动检查</option>
+        </select>
       </div>
     </header>
     <div
@@ -416,6 +421,11 @@
       aria-live="polite"
       style="text-align: right; font-size: 12px; margin-bottom: 6px"
     ></div>
+    <div id="updatePrompt" role="group" aria-label="更新确认" hidden>
+      <span id="updateQuestion"></span>
+      <button id="acceptUpdate">确认</button>
+      <button id="cancelUpdate">取消</button>
+    </div>
     <div id="bounds" hidden>
       <input type="date" id="from" aria-label="开始日期" /> 至
       <input type="date" id="to" aria-label="结束日期" />
@@ -1132,26 +1142,50 @@
           parent.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*')
         }
       }
-      let poll
+      let poll, lastUpdate, approval
+      function closePrompt() {
+        approval = null
+        $('updatePrompt').hidden = true
+      }
+      function ask(action, version) {
+        approval = { action, version }
+        $('updateQuestion').textContent = action === 'enable'
+          ? '允许今后自动下载并运行通过签名验证的正式版？可随时关闭。'
+          : '下载并运行 v' + version + '？安装前将验证发布签名，仅本次有效。'
+        $('updatePrompt').hidden = false
+        $('cancelUpdate').focus()
+      }
+      $('cancelUpdate').onclick = closePrompt
+      $('acceptUpdate').onclick = () => {
+        if (!approval) return
+        const { action, version } = approval
+        closePrompt()
+        updateAction(action, version)
+      }
       function showUpdate(info) {
         if (!info) return
-        $('checkUpdate').hidden = false
-        $('autoLabel').hidden = false
+        lastUpdate = info
+        if (approval && (info.checking || (approval.version && approval.version !== info.available)))
+          closePrompt()
+        $('updateMode').hidden = !info.mode
+        $('updateMode').value = info.mode || 'off'
+        $('installUpdate').hidden = !info.available || info.checking
+        $('installUpdate').textContent = info.available ? '安装 v' + info.available : ''
         $('checkUpdate').disabled = info.checking
-        $('autoUpdate').checked = info.enabled
+        $('checkUpdate').hidden = !info.mode
         $('version').textContent = 'v' + info.version
         $('updateStatus').textContent =
           (info.channel && !info.checking ? info.channel + ' · ' : '') +
           info.message +
           (info.checked && !info.checking ? ' · ' + time(info.checked) : '') +
-          (!info.launcherVersion ? ' · 请升级完整安装包以启用 GitHub CLI 优先检查' : '')
+          (!info.mode ? ' · 请手动升级完整安装包以启用签名验证' : '')
         clearTimeout(poll)
         if (info.checking && active && !document.hidden)
           poll = setTimeout(() => updateAction('status'), 1500)
       }
-      async function updateAction(action) {
+      async function updateAction(action, version) {
         try {
-          const result = await rpc('tools/call', { name: 'insight_updates', arguments: { action } })
+          const result = await rpc('tools/call', { name: 'insight_updates', arguments: version ? { action, version } : { action } })
           if (!result?.structuredContent) throw Error()
           showUpdate(result.structuredContent)
         } catch {
@@ -1163,7 +1197,14 @@
         $('checkUpdate').disabled = true
         updateAction('check')
       }
-      $('autoUpdate').onchange = () => updateAction($('autoUpdate').checked ? 'enable' : 'disable')
+      $('installUpdate').onclick = () => ask('install', lastUpdate.available)
+      $('updateMode').onchange = () => {
+        const choice = $('updateMode').value
+        $('updateMode').value = lastUpdate.mode
+        closePrompt()
+        if (choice === 'auto') ask('enable')
+        else updateAction(choice === 'off' ? 'disable' : 'notify')
+      }
       let quotaPoll
       async function refresh(force = false) {
         if (!active || document.hidden || loading) return
@@ -1189,7 +1230,7 @@
       $('range').onchange = () => complete && render(complete)
       rpc('ui/initialize', {
         protocolVersion: '2026-01-26',
-        appInfo: { name: 'codex-insight', version: '3.2.1' },
+        appInfo: { name: 'codex-insight', version: '3.2.2' },
         appCapabilities: {},
       })
         .then((init) => {

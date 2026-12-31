@@ -1,6 +1,6 @@
 {
   "name": "codex-insight",
-  "version": "3.2.1",
+  "version": "3.2.2",
   "description": "Local Codex usage dashboard for the desktop sidebar and browser",
   "private": true,
   "license": "MIT",
@@ -20,6 +20,7 @@
     "plugin:install": "node scripts/plugin.cjs install",
     "plugin:update": "node scripts/plugin.cjs update",
     "plugin:remove": "node scripts/plugin.cjs remove",
+    "sign:runtime": "node scripts/sign.cjs runtime",
     "build:runtime": "node scripts/runtime.cjs"
   }
 }

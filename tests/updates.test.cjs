@@ -3,6 +3,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
+const crypto = require('node:crypto')
+const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519')
 const plugin = path.resolve(__dirname, '../plugins/codex-insight')
 const { updater, newer, digest, files } = require(path.join(plugin, 'launcher.cjs'))
 const bundled = require('../package.json').version
@@ -17,7 +19,7 @@ function setup(t) {
   ctx.publish = (version = '9.0.0', mutate = () => {}) => {
     const payload = {
       version,
-      format: 1,
+      format: 2,
       files: Object.fromEntries(
         files.map((f) => [
           f,
@@ -26,6 +28,7 @@ function setup(t) {
       ),
     }
     mutate(payload)
+    payload.signature = crypto.sign(null, Buffer.from(JSON.stringify(payload)), privateKey).toString('base64')
     ctx.asset = Buffer.from(JSON.stringify(payload))
     const name = 'codex-insight-runtime-' + version + '.json'
     ctx.release = {
@@ -49,6 +52,7 @@ function setup(t) {
   ctx.publish()
   ctx.open = () =>
     updater({
+      publicKey,
       root,
       now: () => clock,
       getCliRelease: unavailable,
@@ -119,17 +123,21 @@ test('daily throttle persists, manual check bypasses schedule, opt-out persists'
 test('checksum failure or failing self-test never replaces the installed service', async (t) => {
   const x = setup(t),
     u = x.open()
+  u.toggle(true)
   x.asset[0] ^= 1
   await u.check()
   assert.equal(u.status().version, bundled)
   x.publish('9.0.0', (p) => (p.files['server.cjs'] = 'bad js!'))
-  await u.check(true)
+  x.advance()
+  await u.check()
+  assert.equal(x.count, 4)
   assert.equal(u.status().version, bundled)
   assert(!fs.existsSync(path.join(x.root, 'v9.0.0')))
 })
 test('install, back up, restart, then recover the previous version after a broken launch', async (t) => {
   const x = setup(t),
     u = x.open()
+  u.toggle(true)
   await Promise.all([u.check(), u.check()])
   assert.equal(x.count, 2)
   assert.equal(u.status().version, '9.0.0')
@@ -138,6 +146,7 @@ test('install, back up, restart, then recover the previous version after a broke
   assert.equal(x.open().status().version, '9.0.0')
   x.publish('9.1.0')
   await u.check(true)
+  await u.check(true, '9.1.0')
   assert.equal(u.status().version, '9.1.0')
   fs.writeFileSync(path.join(x.root, 'v9.1.0', 'server.cjs'), 'invalid code')
   assert.equal(x.open().status().version, '9.0.0')
@@ -165,6 +174,7 @@ test('checks prefer gh by default for metadata only, including manual checks', a
   const urls = []
   const u = updater({
     root: x.root,
+    publicKey,
     getCliRelease: async () => {
       count++
       return JSON.stringify(x.release)
@@ -174,6 +184,7 @@ test('checks prefer gh by default for metadata only, including manual checks', a
       return x.asset
     },
   })
+  u.toggle(true)
   await u.check()
   await u.check()
   await u.check(true)
@@ -239,4 +250,80 @@ test('do not retry forbidden, throttled or malformed responses anonymously', asy
     assert.equal(count, 0)
     assert.match(u.status().message, /失败/)
   }
+})
+
+test('old implicit consent becomes notify-only, manual install needs the offered version', async (t) => {
+  const x = setup(t)
+  const state = path.join(x.root, 'state.json')
+  assert.equal(x.open().status().mode, 'notify')
+  fs.writeFileSync(state, JSON.stringify({ enabled: false }))
+  assert.equal(x.open().status().mode, 'off')
+  fs.writeFileSync(state, JSON.stringify({ enabled: true }))
+  const u = x.open()
+  assert.equal(u.status().enabled, false)
+  await u.check()
+  assert.equal(x.count, 1)
+  assert.equal(u.status().available, '9.0.0')
+  await assert.rejects(u.check(true, '9.0.1'))
+  x.publish('9.1.0')
+  await u.check(true, '9.0.0')
+  assert.equal(x.count, 2)
+  assert.equal(u.status().version, bundled)
+  await u.check(true, '9.1.0')
+  assert.equal(u.status().version, '9.1.0')
+  assert.equal(x.open().status().mode, 'notify')
+  assert.equal(u.status().available, null)
+})
+
+test('a matching GitHub digest cannot substitute for a valid trusted signature', async (t) => {
+  const x = setup(t), u = x.open()
+  u.toggle(true)
+  for (const change of [
+    p => { delete p.signature },
+    p => { p.format = 1 },
+    p => { p.files['server.cjs'] += '\n// changed' },
+    p => { p.files['dashboard.html'] += ' ' },
+    p => { p.signature = 'invalid' },
+    p => {
+      delete p.signature
+      const other = crypto.generateKeyPairSync('ed25519')
+      p.signature = crypto.sign(null, Buffer.from(JSON.stringify(p)), other.privateKey).toString('base64')
+    },
+  ]) {
+    x.publish()
+    const payload = JSON.parse(x.asset)
+    change(payload)
+    x.asset = Buffer.from(JSON.stringify(payload))
+    x.release.assets[0].digest = digest(x.asset)
+    x.advance()
+    await u.check()
+    assert.match(u.status().message, /失败/)
+    assert.equal(u.status().version, bundled)
+    assert.ok(!fs.existsSync(path.join(x.root, 'v9.0.0')))
+  }
+  assert.equal(x.count, 12)
+})
+
+test('cached valid JavaScript with an altered dashboard cannot run on restart', async (t) => {
+  const x = setup(t), u = x.open()
+  u.toggle(true)
+  await u.check()
+  fs.appendFileSync(path.join(x.root, 'v9.0.0', 'dashboard.html'), ' ')
+  assert.equal(x.open().status().version, bundled)
+})
+
+test('disabling auto-install during download cancels activation', async (t) => {
+  const x = setup(t)
+  const u = updater({
+    root: x.root, publicKey,
+    getCliRelease: async () => JSON.stringify(x.release),
+    get: async () => {
+      u.setMode('notify')
+      return x.asset
+    },
+  })
+  u.toggle(true)
+  await u.check()
+  assert.equal(u.status().version, bundled)
+  assert.equal(u.status().mode, 'notify')
 })

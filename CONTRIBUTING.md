@@ -26,4 +26,7 @@ Please include a minimal synthetic test case for changes to the log parser. For 
 
 ## Publishing a stable runtime
 
-Run `npm test` and `npm run build:runtime` at the exact release commit. Upload `dist/codex-insight-runtime-X.Y.Z.json` and the source ZIP to a draft release tagged `vX.Y.Z`. Publish only after the assets are present. Keep the two-file runtime compatible with the installed launcher. Changes to the launcher or marketplace manifest need a package upgrade.
+1. Use a reviewed, trusted checkout of the exact release commit. Run `npm test`, `npm run test:browser` and `npm run build:runtime`. CI builds only a .unsigned.json candidate. Never publish that file.
+2. On the local Windows signing account run `npm run sign:runtime`. Keep the DPAPI-protected key in %LOCALAPPDATA%/CodexInsightSigning outside the repository. Never put private keys in Git, CI, artifacts, or a release. Review signing scripts before use. Do not rerun init for releases. Losing the key or Windows profile requires a trusted full installer with a new public key.
+3. Build a clean source ZIP from tracked files at that commit, including release-key.json. Place it at dist/codex-insight-X.Y.Z.zip. Review its contents before running `node scripts/sign.cjs archive`. Check the ZIP with scripts/verify-zip.cjs.
+4. Publish only the full ZIP, its .zip.sig and the signed codex-insight-runtime-X.Y.Z.json to a draft tagged vX.Y.Z. Verify assets before publication. Format 2 embeds a Base64 Ed25519 signature over the UTF-8 JSON serialization of version, format, and files (server.cjs then dashboard.html). Key rotation and launcher changes require a trusted full package.

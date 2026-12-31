@@ -14,6 +14,9 @@ config.toml
 .DS_Store
 pair.json
 pair.key
+*.dpapi
+*.private.pem
+*.key
 Thumbs.db
 dist/
 coverage/

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.2
+
+- Check release metadata by default. Confirm a specific version or explicitly allow automatic installs.
+- Require Ed25519 signatures and SHA-256 checks for runtime downloads. Verify cached runtimes before execution and fall back on failure.
+- Add local signing, detached ZIP signatures, dashboard consent and regression tests.
+- Upgrade from older launchers with a trusted full installation once.
+
 ## 3.2.1
 
 - Continue scanning readable log folders when another folder is unavailable.

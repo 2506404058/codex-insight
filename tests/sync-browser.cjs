@@ -137,10 +137,41 @@ async function run() {
     store.close()
     assert.equal(snapshot.byAccount['1111111111111111'].ChatGPT[date].sent, 2)
     const page = await contexts[0].newPage()
-    const html = handle({
+    const dashboard = handle({
       method: 'resources/read',
       params: { uri: 'ui://usage/dashboard.html' },
-    }).contents[0].text.split('<!-- host bridge -->')[0]
+    }).contents[0].text
+    const html = dashboard.split('<!-- host bridge -->')[0]
+    // Exercise the dashboard in an iframe with a local mock MCP host.
+    await page.setContent('<iframe style="width:820px;height:600px"></iframe>')
+    await page.evaluate((src) => {
+      window.actions = []
+      const panel = document.querySelector('iframe')
+      window.onmessage = ({ data, source }) => {
+        if (source !== panel.contentWindow || !data.id) return
+        const { method, params, id } = data
+        const info = { version: '3.2.2', mode: 'notify', available: '9.0.0', message: 'test' }
+        if (params.name === 'insight_updates') window.actions.push(params.arguments)
+        const result = method === 'ui/initialize' ? { hostContext: {} } :
+          { structuredContent: params.name === 'usage_report' ? { update: info } : info }
+        source.postMessage({ id, result }, '*')
+      }
+      panel.srcdoc = src
+    }, dashboard)
+    const frame = page.frameLocator('iframe')
+    const choice = frame.locator('#updateMode')
+    await choice.waitFor({ timeout: 6000 })
+    await choice.selectOption('auto')
+    await frame.locator('#cancelUpdate').click()
+    assert.equal(await choice.inputValue(), 'notify')
+    assert.deepEqual(await page.evaluate(() => window.actions), [])
+    await choice.selectOption('auto')
+    await frame.locator('#acceptUpdate').click()
+    await frame.locator('#installUpdate').click()
+    await frame.locator('#acceptUpdate').click()
+    await page.waitForFunction(() => window.actions.length === 2, null, { timeout: 5000 })
+    assert.deepEqual(await page.evaluate(() => window.actions),
+      [{ action: 'enable' }, { action: 'install', version: '9.0.0' }])
     const data = require('../plugins/codex-insight/server.cjs').report(tmp)
     await page.setContent(html)
     const view = { ...data, accounts: report().accounts, sync: snapshot }

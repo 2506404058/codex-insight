@@ -18,7 +18,19 @@ Starting in 2.3.2, the desktop dashboard can launch the Codex CLI on PATH and re
 
 The launcher invokes the local GitHub CLI for public release metadata from this fixed repository only. Missing CLI authentication falls back to anonymous access. Authenticated HTTP 403/429 responses do not trigger a guest retry. The launcher does not export tokens or persist CLI diagnostics. Public downloads use a separate unauthenticated request.
 
-Automatic updates execute the published Node.js service and dashboard with the permissions of the current account. GitHub supplies both the asset and its SHA-256 digest. This checks integrity, not independent publisher identity. Trust in the release account is required. Disable 自动更新 for manual checks only. Use the standalone dashboard for offline use.
+Since 3.2.2, scheduled checks default to metadata only. Explicitly opt in to unattended installs or approve a specific release. Downloads run with your local account permissions. Before testing or loading a downloaded runtime, the launcher checks GitHub SHA-256 and verifies an Ed25519 signature using the public key shipped in the trusted installation. Cached code is checked against its signature again at startup. Missing signatures, legacy format and incorrect versions are rejected. Verification does not protect a compromised local account, signing host or initial installation.
+
+### 完整安装包验签 / Verify the full ZIP
+
+首次升级需手动安装完整包。请从独立可信渠道核对公钥指纹，再用已信任的本地副本验证 ZIP 和同名 .sig，验证失败请停止安装。不要直接信任待验证压缩包里的公钥或脚本。
+
+Use a previously trusted checkout and key. Compare the SHA-256 fingerprint of the DER-encoded SPKI with a trusted independent copy. Keep the ZIP and its binary .sig together. Run from that checkout before extracting the new archive. A missing or invalid signature must stop installation.
+
+```sh
+node scripts/verify-zip.cjs /path/to/codex-insight-3.2.2.zip
+```
+
+Pinned public key fingerprint (SHA-256 SPKI): `a091d94061d7cc85f1a97c985b87aceaf4b9ba1bd897a9247fd50e6a8dace60c`.
 
 ## Account groups
 

@@ -108,11 +108,37 @@ function verify(dir, version) {
   })
   if (r.status !== 0) throw Error('Self-test failed')
 }
+// Only these exact bytes can become executable. Reconstruct the signed payload
+// from the installed files on restart, before self-test or require().
+const pinned = require('./release-key.json')
+function authenticate(bundle, version, key = pinned) {
+  if (bundle.format !== 2 || bundle.version !== version ||
+      !files.every((f) => typeof bundle.files?.[f] === 'string') ||
+      typeof bundle.signature !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(bundle.signature))
+    throw Error('Unsigned or invalid package')
+  const content = Object.fromEntries(files.map((f) => [f, bundle.files[f]]))
+  const payload = Buffer.from(JSON.stringify({ version, format: 2, files: content }))
+  const signature = Buffer.from(bundle.signature, 'base64')
+  if (signature.toString('base64') !== bundle.signature ||
+      !crypto.verify(null, payload, key, signature)) throw Error('Invalid signature')
+}
+function verifyInstalled(folder, version, key) {
+  const content = Object.fromEntries(files.map(f => [f, fs.readFileSync(path.join(folder, f), 'utf8')]))
+  const signature = fs.readFileSync(path.join(folder, 'signature.txt'), 'utf8')
+  authenticate({ version, format: 2, files: content, signature }, version, key)
+  verify(folder, version)
+}
+// Never inherit an old launcher's implicit consent. Preserve an explicit opt-out.
+function mode(s) {
+  if (['auto', 'notify', 'off'].includes(s.signedMode)) return s.signedMode
+  return s.enabled === false ? 'off' : 'notify'
+}
 function updater({
   root = path.join(
     process.env.CODEX_HOME || path.join(os.homedir(), '.codex'),
     'codex-insight-updates',
   ),
+  publicKey = pinned,
   get = download,
   getCliRelease = cliRelease,
   now = Date.now,
@@ -135,7 +161,7 @@ function updater({
   function activate(version) {
     if (!newer(version, bundled)) return
     const folder = dirFor(version)
-    verify(folder, version)
+    verifyInstalled(folder, version, publicKey)
     service = require(path.join(folder, 'server.cjs'))
     current = version
   }
@@ -163,21 +189,29 @@ function updater({
       channel: s.channel || null,
       checking: busy,
       checked: s.checked || null,
-      enabled: s.enabled !== false,
+      enabled: mode(s) === 'auto',
+      mode: mode(s),
+      available: newer(s.available, current) ? s.available : null,
       message: busy ? '正在检查 GitHub 正式版…' : warning || s.message || '等待首次检查',
     }
   }
-  function toggle(enabled) {
-    if (typeof enabled !== 'boolean') throw Error('Bad preference')
+  function setMode(value) {
+    if (!['off', 'notify', 'auto'].includes(value)) throw Error('Bad preference')
     fs.mkdirSync(root, { recursive: true, mode: 0o700 })
-    save({ ...read(), enabled })
+    save({ ...read(), signedMode: value, enabled: false })
     return status()
   }
-  async function check(manual = false) {
+  function toggle(enabled) {
+    if (typeof enabled !== 'boolean') throw Error('Bad preference')
+    return setMode(enabled ? 'auto' : 'off')
+  }
+  async function check(manual = false, requested = null) {
+    if (requested !== null && (!manual || !newer(requested, current) || requested !== read().available))
+      throw Error('Check the release first')
     if (busy) return status()
     let owned = false
     let channel = 'GitHub CLI'
-    const due = (s) => manual || (s.enabled !== false && (!s.checked || now() - s.checked >= DAY))
+    const due = (s) => manual || (mode(s) !== 'off' && (!s.checked || now() - s.checked >= DAY))
     const latest = read()
     if (newer(latest.active, current)) restore(latest)
     if (!due(latest)) return status()
@@ -223,7 +257,8 @@ function updater({
         raw = await get(api)
       }
       const release = JSON.parse(raw)
-      const finish = (message) => save({ ...read(), checked: now(), message, channel })
+      const finish = (message, available = null) =>
+        save({ ...read(), checked: now(), message, channel, available })
       const v = release.tag_name?.slice(1)
       if (
         release.draft !== false ||
@@ -250,21 +285,23 @@ function updater({
         finish('v' + v + ' 缺少可验证的更新包，请查看发布页')
         return
       }
+      // A manual check never installs. One-time approval is bound to the displayed version.
+      if (manual ? requested !== v : mode(read()) !== 'auto') {
+        finish('发现 v' + v + '，可确认安装', v)
+        return
+      }
       const bytes = await get(url)
       if (digest(bytes) !== asset.digest) throw Error('Checksum mismatch')
       const bundle = JSON.parse(bytes)
-      if (
-        bundle.format !== 1 ||
-        bundle.version !== v ||
-        !files.every((f) => typeof bundle.files?.[f] === 'string')
-      )
-        throw Error('Invalid package')
-      if (!manual && read().enabled === false) return
+      authenticate(bundle, v, publicKey)
+      if (!manual && mode(read()) !== 'auto') return
       const stage = fs.mkdtempSync(path.join(root, '.stage-'))
       try {
         for (const file of files)
           fs.writeFileSync(path.join(stage, file), bundle.files[file], { flag: 'wx' })
-        verify(stage, v)
+        fs.writeFileSync(path.join(stage, 'signature.txt'), bundle.signature, { flag: 'wx' })
+        verifyInstalled(stage, v, publicKey)
+        if (!manual && mode(read()) !== 'auto') return
         // The old directory stays intact. Also keep a separate copy before switching.
         const backup = fs.mkdtempSync(path.join(root, 'backup-' + current + '-'))
         for (const file of files)
@@ -278,6 +315,7 @@ function updater({
           previous: current,
           channel,
           active: v,
+          available: null,
           checked: now(),
           message: '已安装 v' + v + '，请重新打开插件',
         })
@@ -306,7 +344,7 @@ function updater({
       busy = false
     }
   }
-  return { check, status, toggle, dispatch: (msg) => service.handle(msg) }
+  return { check, status, toggle, setMode, dispatch: (msg) => service.handle(msg) }
 }
 function start() {
   const updates = updater()
@@ -325,6 +363,9 @@ function start() {
       if (msg.method === 'tools/call' && msg.params?.name === 'insight_updates') {
         const { action } = msg.params.arguments || {}
         if (action === 'check') void updates.check(true).catch(() => {})
+        if (action === 'install' && valid(msg.params.arguments.version))
+          void updates.check(true, msg.params.arguments.version).catch(() => {})
+        if (action === 'notify') updates.setMode('notify')
         if (action === 'enable' || action === 'disable') updates.toggle(action === 'enable')
         result = {
           structuredContent: updates.status(),
@@ -347,4 +388,4 @@ function start() {
     }
   })
 }
-module.exports = { start, updater, digest, newer, verify, files }
+module.exports = { start, updater, authenticate, digest, newer, verify, files }

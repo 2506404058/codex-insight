@@ -1,0 +1,12 @@
+const fs = require('node:fs')
+const crypto = require('node:crypto')
+const key = require('../plugins/codex-insight/release-key.json')
+const file = process.argv[2]
+if (!file || !file.endsWith('.zip')) throw Error('Expected a .zip path')
+const fingerprint = crypto.createHash('sha256')
+  .update(crypto.createPublicKey(key).export({ type: 'spki', format: 'der' }))
+  .digest('hex')
+console.log('Public key SHA-256 (SPKI):', fingerprint)
+if (!crypto.verify(null, fs.readFileSync(file), key, fs.readFileSync(file + '.sig')))
+  throw Error('Invalid ZIP signature')
+console.log('ZIP signature verified')
